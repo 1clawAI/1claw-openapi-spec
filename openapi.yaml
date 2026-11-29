@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.81"
+    version: "0.61.82"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -11985,6 +11985,233 @@ paths:
                     description: Runtime deleted
                 "404":
                     $ref: "#/components/responses/NotFound"
+        patch:
+            tags: [Platform]
+            summary: Update a connection runtime (plt_ scoped)
+            description: |
+                Changes the settings an app may manage on a runtime it created for this connection:
+                name, env_public, idle_timeout_secs, startup_command, expose_http, slug, inbound_auth,
+                keep_warm and persistent_volume. All fields are optional. The image, source repo and
+                shell settings are not changeable here; they are the end user's to change.
+                keep_warm and persistent_volume take effect at the next start. Same validation as
+                `PATCH /v1/runtimes/{id}`.
+                Scoped like the GET: the connection must belong to the app and list the runtime,
+                and the runtime must be in the end user's org. Otherwise 404 `Runtime not found`.
+            operationId: updateConnectionRuntime
+            security:
+                - BearerAuth: []
+            parameters:
+                - in: path
+                  name: connectionId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+                - in: path
+                  name: runtimeId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/UpdateConnectionRuntimeRequest"
+            responses:
+                "200":
+                    description: Runtime updated
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RuntimeResponse"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "403":
+                    $ref: "#/components/responses/Forbidden"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "501":
+                    description: Persistent volumes are not enabled on this deployment
+
+    /v1/platform/connections/{connectionId}/runtimes/{runtimeId}/start:
+        post:
+            tags: [Platform]
+            summary: Start a connection runtime (plt_ scoped)
+            description: |
+                Starts a runtime the app created on this connection. Same billing, capacity and state
+                rules as `POST /v1/runtimes/{id}/start`: the runtime must be stopped or failed.
+                Returns 202 while the runtime is still starting. Audited in the end user's org as
+                `platform.connection.runtime_started`.
+                Scoped like the GET: the connection must belong to the app and list the runtime,
+                and the runtime must be in the end user's org. Otherwise 404 `Runtime not found`.
+            operationId: startConnectionRuntime
+            security:
+                - BearerAuth: []
+            parameters:
+                - in: path
+                  name: connectionId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+                - in: path
+                  name: runtimeId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                "200":
+                    description: Runtime started
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RuntimeResponse"
+                "202":
+                    description: Runtime is starting
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RuntimeResponse"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "403":
+                    $ref: "#/components/responses/Forbidden"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+
+    /v1/platform/connections/{connectionId}/runtimes/{runtimeId}/stop:
+        post:
+            tags: [Platform]
+            summary: Stop a connection runtime (plt_ scoped)
+            description: |
+                Stops a runtime the app created on this connection. Same rules as
+                `POST /v1/runtimes/{id}/stop`. Audited in the end user's org as
+                `platform.connection.runtime_stopped`.
+                Scoped like the GET: the connection must belong to the app and list the runtime,
+                and the runtime must be in the end user's org. Otherwise 404 `Runtime not found`.
+            operationId: stopConnectionRuntime
+            security:
+                - BearerAuth: []
+            parameters:
+                - in: path
+                  name: connectionId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+                - in: path
+                  name: runtimeId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                "200":
+                    description: Runtime stopped
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RuntimeResponse"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+
+    /v1/platform/connections/{connectionId}/runtimes/{runtimeId}/restart:
+        post:
+            tags: [Platform]
+            summary: Restart a connection runtime (plt_ scoped)
+            description: |
+                Restarts a runtime the app created on this connection. Same rules as
+                `POST /v1/runtimes/{id}/restart`. Returns 202 while the runtime is still starting.
+                Audited in the end user's org as `platform.connection.runtime_restarted`.
+                Scoped like the GET: the connection must belong to the app and list the runtime,
+                and the runtime must be in the end user's org. Otherwise 404 `Runtime not found`.
+            operationId: restartConnectionRuntime
+            security:
+                - BearerAuth: []
+            parameters:
+                - in: path
+                  name: connectionId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+                - in: path
+                  name: runtimeId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                "200":
+                    description: Runtime restarted
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RuntimeResponse"
+                "202":
+                    description: Runtime is restarting
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/RuntimeResponse"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "403":
+                    $ref: "#/components/responses/Forbidden"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+
+    /v1/platform/connections/{connectionId}/runtimes/{runtimeId}/logs:
+        get:
+            tags: [Platform]
+            summary: Get connection runtime logs (plt_ scoped)
+            description: |
+                Returns recent log lines for a runtime the app created on this connection. The entries
+                are the same sanitized entries as `GET /v1/runtimes/{id}/logs`. Unlike the human route,
+                there is no password step-up (`POST /v1/runtimes/{id}/logs/unlock`): a plt_ key is a
+                server credential. Every read is audited in the end user's org as
+                `platform.connection.runtime_logs_read`.
+                Scoped like the GET: the connection must belong to the app and list the runtime,
+                and the runtime must be in the end user's org. Otherwise 404 `Runtime not found`.
+            operationId: getConnectionRuntimeLogs
+            security:
+                - BearerAuth: []
+            parameters:
+                - in: path
+                  name: connectionId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+                - in: path
+                  name: runtimeId
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+                - in: query
+                  name: tail
+                  required: false
+                  schema:
+                      type: integer
+                      minimum: 0
+                  description: Number of recent log lines to return
+            responses:
+                "200":
+                    description: Runtime logs
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ConnectionRuntimeLogsResponse"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "501":
+                    description: No runtime provider is configured on this deployment
 
     /v1/platform/connections/{connectionId}/passkeys/enroll/begin:
         post:
@@ -32199,6 +32426,13 @@ components:
                     description: Required when multiple agents on the connection; defaults to sole agent
                 template:
                     type: string
+                    description: |
+                        Runtime template. For `claude-code`, set `env_public.ONECLAW_CHAT_BRIDGE` to `"0"`
+                        for headless mode: the built-in chat bridge is skipped, `startup_command` is
+                        required and must start a server listening on `USER_PORT` (also exported as
+                        `PORT`, default 8000) that answers 2xx on `GET /health` or `/healthz`. It is
+                        restarted if it exits or stops answering. The runtime chat endpoint is not served
+                        in this mode.
                 preset:
                     type: string
                     default: medium
@@ -32213,8 +32447,99 @@ components:
                     type: string
                 inbound_auth:
                     type: string
+                    enum: [api_key, jwt, public]
+                    description: |
+                        How callers of the public URL authenticate. With `api_key` or `jwt`, the
+                        `Authorization` header carries the 1claw credential and is removed before the
+                        request reaches the container. With `public`, the caller's `Authorization`
+                        header reaches the container unchanged (except on `POST /v1/chat/completions`,
+                        the runtime chat route, which still strips it). Takes effect once the runtime
+                        runs a current image (restart it after an image update).
                 startup_command:
                     type: string
+                    maxLength: 8192
+                    description: |
+                        Command the container runs at start. At most 8192 bytes; no NUL bytes. A longer
+                        value gets 400 `startup_command is N bytes; the limit is 8192. Put a longer script
+                        in source_repo or env_public and run it from a short command.`
+                keep_warm:
+                    type: boolean
+                    default: false
+                    description: |
+                        Keep one instance alive while the runtime is running, so it does not scale to
+                        zero between requests. In-memory state and background work survive between
+                        requests. A runtime never runs more than one instance. Needs a preset with at
+                        least 1 vCPU (medium or larger); a smaller preset gets 400
+                        `keep_warm needs a preset with at least 1 vCPU ...`.
+                persistent_volume:
+                    type: boolean
+                    default: false
+                    description: |
+                        Mount a persistent folder at `/data` that survives restarts, redeploys and image
+                        updates. Each runtime gets its own folder. It is backed by object storage, so it
+                        suits files, caches and light SQLite use; it is not a block device (slow random
+                        writes, no file locking guarantees). Deleting the runtime deletes its contents.
+                        Needs a paid plan (403 `Persistent volumes need a paid plan`), a preset with at
+                        least 1 vCPU (400), and a deployment with volumes enabled (501
+                        `Persistent volumes are not enabled on this deployment`).
+
+        UpdateConnectionRuntimeRequest:
+            type: object
+            description: |
+                Fields an app may change on a runtime it created for a connection. The image, source
+                repo and shell settings are not changeable here.
+            properties:
+                name:
+                    type: string
+                env_public:
+                    type: object
+                    additionalProperties: true
+                idle_timeout_secs:
+                    type: integer
+                startup_command:
+                    type: string
+                    maxLength: 8192
+                    description: |
+                        Command the container runs at start. At most 8192 bytes; no NUL bytes. A longer
+                        value gets 400 `startup_command is N bytes; the limit is 8192. Put a longer script
+                        in source_repo or env_public and run it from a short command.`
+                expose_http:
+                    type: boolean
+                slug:
+                    type: string
+                inbound_auth:
+                    type: string
+                    enum: [api_key, jwt, public]
+                    description: |
+                        How callers of the public URL authenticate. With `api_key` or `jwt`, the
+                        `Authorization` header carries the 1claw credential and is removed before the
+                        request reaches the container. With `public`, the caller's `Authorization`
+                        header reaches the container unchanged (except on `POST /v1/chat/completions`,
+                        the runtime chat route, which still strips it). Takes effect once the runtime
+                        runs a current image (restart it after an image update).
+                keep_warm:
+                    type: boolean
+                    default: false
+                    description: |
+                        Keep one instance alive while the runtime is running, so it does not scale to
+                        zero between requests. In-memory state and background work survive between
+                        requests. A runtime never runs more than one instance. Needs a preset with at
+                        least 1 vCPU (medium or larger); a smaller preset gets 400
+                        `keep_warm needs a preset with at least 1 vCPU ...`.
+                        Takes effect at the next start.
+                persistent_volume:
+                    type: boolean
+                    default: false
+                    description: |
+                        Mount a persistent folder at `/data` that survives restarts, redeploys and image
+                        updates. Each runtime gets its own folder. It is backed by object storage, so it
+                        suits files, caches and light SQLite use; it is not a block device (slow random
+                        writes, no file locking guarantees). Deleting the runtime deletes its contents.
+                        Needs a paid plan (403 `Persistent volumes need a paid plan`), a preset with at
+                        least 1 vCPU (400), and a deployment with volumes enabled (501
+                        `Persistent volumes are not enabled on this deployment`).
+                        Takes effect at the next start. Turning it off keeps the files until the
+                        runtime is deleted.
 
         CreateRuntimeRequest:
             type: object
@@ -32227,8 +32552,16 @@ components:
                     format: uuid
                 template:
                     type: string
+                    description: |
+                        Runtime template. For `claude-code`, set `env_public.ONECLAW_CHAT_BRIDGE` to `"0"`
+                        for headless mode: the built-in chat bridge is skipped, `startup_command` is
+                        required and must start a server listening on `USER_PORT` (also exported as
+                        `PORT`, default 8000) that answers 2xx on `GET /health` or `/healthz`. It is
+                        restarted if it exits or stops answering. The runtime chat endpoint is not served
+                        in this mode.
                 preset:
                     type: string
+                    default: small
                 image:
                     type: string
                 environment:
@@ -32250,6 +32583,25 @@ components:
                 inbound_auth:
                     type: string
                     enum: [api_key, jwt, public]
+                    description: |
+                        How callers of the public URL authenticate. With `api_key` or `jwt`, the
+                        `Authorization` header carries the 1claw credential and is removed before the
+                        request reaches the container. With `public`, the caller's `Authorization`
+                        header reaches the container unchanged (except on `POST /v1/chat/completions`,
+                        the runtime chat route, which still strips it). Takes effect once the runtime
+                        runs a current image (restart it after an image update).
+                source_repo:
+                    type: string
+                    description: Git repository to clone into the container at start
+                source_branch:
+                    type: string
+                startup_command:
+                    type: string
+                    maxLength: 8192
+                    description: |
+                        Command the container runs at start. At most 8192 bytes; no NUL bytes. A longer
+                        value gets 400 `startup_command is N bytes; the limit is 8192. Put a longer script
+                        in source_repo or env_public and run it from a short command.`
                 shell_access_enabled:
                     type: boolean
                     default: false
@@ -32258,6 +32610,26 @@ components:
                     description: Step-up auth policy for shell (e.g. password, passkey, totp)
                 shell_max_session_minutes:
                     type: integer
+                keep_warm:
+                    type: boolean
+                    default: false
+                    description: |
+                        Keep one instance alive while the runtime is running, so it does not scale to
+                        zero between requests. In-memory state and background work survive between
+                        requests. A runtime never runs more than one instance. Needs a preset with at
+                        least 1 vCPU (medium or larger); a smaller preset gets 400
+                        `keep_warm needs a preset with at least 1 vCPU ...`.
+                persistent_volume:
+                    type: boolean
+                    default: false
+                    description: |
+                        Mount a persistent folder at `/data` that survives restarts, redeploys and image
+                        updates. Each runtime gets its own folder. It is backed by object storage, so it
+                        suits files, caches and light SQLite use; it is not a block device (slow random
+                        writes, no file locking guarantees). Deleting the runtime deletes its contents.
+                        Needs a paid plan (403 `Persistent volumes need a paid plan`), a preset with at
+                        least 1 vCPU (400), and a deployment with volumes enabled (501
+                        `Persistent volumes are not enabled on this deployment`).
 
         UpdateRuntimeRequest:
             type: object
@@ -32302,16 +32674,57 @@ components:
                 inbound_auth:
                     type: string
                     enum: [api_key, jwt, public]
+                    description: |
+                        How callers of the public URL authenticate. With `api_key` or `jwt`, the
+                        `Authorization` header carries the 1claw credential and is removed before the
+                        request reaches the container. With `public`, the caller's `Authorization`
+                        header reaches the container unchanged (except on `POST /v1/chat/completions`,
+                        the runtime chat route, which still strips it). Takes effect once the runtime
+                        runs a current image (restart it after an image update).
+                source_repo:
+                    type: string
+                source_branch:
+                    type: string
+                startup_command:
+                    type: string
+                    maxLength: 8192
+                    description: |
+                        Command the container runs at start. At most 8192 bytes; no NUL bytes. A longer
+                        value gets 400 `startup_command is N bytes; the limit is 8192. Put a longer script
+                        in source_repo or env_public and run it from a short command.`
                 shell_access_enabled:
                     type: boolean
                 shell_auth_policy:
                     type: string
                 shell_max_session_minutes:
                     type: integer
+                keep_warm:
+                    type: boolean
+                    default: false
+                    description: |
+                        Keep one instance alive while the runtime is running, so it does not scale to
+                        zero between requests. In-memory state and background work survive between
+                        requests. A runtime never runs more than one instance. Needs a preset with at
+                        least 1 vCPU (medium or larger); a smaller preset gets 400
+                        `keep_warm needs a preset with at least 1 vCPU ...`.
+                        Takes effect at the next start.
+                persistent_volume:
+                    type: boolean
+                    default: false
+                    description: |
+                        Mount a persistent folder at `/data` that survives restarts, redeploys and image
+                        updates. Each runtime gets its own folder. It is backed by object storage, so it
+                        suits files, caches and light SQLite use; it is not a block device (slow random
+                        writes, no file locking guarantees). Deleting the runtime deletes its contents.
+                        Needs a paid plan (403 `Persistent volumes need a paid plan`), a preset with at
+                        least 1 vCPU (400), and a deployment with volumes enabled (501
+                        `Persistent volumes are not enabled on this deployment`).
+                        Takes effect at the next start. Turning it off keeps the files until the
+                        runtime is deleted.
 
         RuntimeResponse:
             type: object
-            required: [id, name, agent_id, status, created_at, updated_at]
+            required: [id, name, agent_id, status, keep_warm, persistent_volume, created_at, updated_at]
             properties:
                 previous_image_digest:
                     type: [string, "null"]
@@ -32366,6 +32779,18 @@ components:
                 inbound_auth:
                     type: [string, "null"]
                     enum: [api_key, jwt, public]
+                keep_warm:
+                    type: boolean
+                    description: One instance stays alive while running (no scale to zero between requests).
+                persistent_volume:
+                    type: boolean
+                    description: A persistent folder is mounted at `/data`.
+                source_repo:
+                    type: [string, "null"]
+                source_branch:
+                    type: [string, "null"]
+                startup_command:
+                    type: [string, "null"]
                 shell_access_enabled:
                     type: boolean
                 shell_auth_policy:
@@ -32409,6 +32834,21 @@ components:
                             type: array
                             items: { type: string }
                             description: Presets an included runtime may use (up to 1 vCPU / 2 GB).
+
+        ConnectionRuntimeLogsResponse:
+            type: object
+            required: [entries]
+            properties:
+                entries:
+                    type: array
+                    items:
+                        type: object
+                        required: [message]
+                        properties:
+                            timestamp:
+                                type: [string, "null"]
+                            message:
+                                type: string
 
         SlugCheckResponse:
             type: object
