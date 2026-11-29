@@ -22037,6 +22037,12 @@ paths:
                                     type: boolean
                                 source_repo:
                                     type: string
+                                keep_warm:
+                                    type: boolean
+                                    description: Keep one instance alive while running (no scale to zero between requests). Needs a preset with at least 1 vCPU.
+                                persistent_volume:
+                                    type: boolean
+                                    description: Mount a persistent folder at /data. Paid plans; needs a preset with at least 1 vCPU.
                                 startup_command:
                                     type: string
                                 environment:
