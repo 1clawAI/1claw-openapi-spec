@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.84",
+    "version": "0.61.85",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -34709,16 +34709,28 @@
           "Browser Bridge"
         ],
         "summary": "Remove a browser credential binding",
+        "description": "A signed-in human can remove any binding in the org. An agent can remove a binding\nwhose secret it can read, and only with its paired bridge credential in\n`x-1claw-bridge-credential`, so a paired machine can forget a site it signs in to.\nEither way only the binding is removed: the stored password stays in the vault.\n",
         "operationId": "delete_browser_credential",
+        "parameters": [
+          {
+            "name": "x-1claw-bridge-credential",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required when the caller is an agent. The `bb_` credential of a device paired to this org."
+          }
+        ],
         "responses": {
           "204": {
             "description": "Deleted"
           },
           "403": {
-            "description": "Not a human caller"
+            "description": "An agent without a paired bridge credential, a device in another org, or another principal type"
           },
           "404": {
-            "description": "Binding not found"
+            "description": "Binding not found, or not one this agent can read"
           }
         }
       }
@@ -35018,7 +35030,7 @@
         "operationId": "get_browser_setup_request",
         "responses": {
           "200": {
-            "description": "The request"
+            "description": "The request. For an existing agent, `agent.existing.vault_ids` lists the vaults it is limited to (null: any) and `agent.existing.scopes_block_path` is true when its fixed path scopes would not cover the secret path; approval is refused in either case unless a reachable vault is chosen."
           },
           "403": {
             "description": "Not a human caller"
@@ -35090,7 +35102,7 @@
             "description": "The agent grant needs control-plane approvals first"
           },
           "400": {
-            "description": "No password and nothing stored yet, or an unusable vault"
+            "description": "No password and nothing stored yet, an unusable vault, or an existing agent that could not read the password there (limited to other vaults, or fixed scopes that miss the path)"
           },
           "403": {
             "description": "Step-up not satisfied, not a human, or the device or agent is in another org"
@@ -35384,6 +35396,40 @@
                     "login_url": {
                       "type": "string",
                       "description": "The bridge navigates here itself. An agent-supplied URL would be the agent choosing who receives the password."
+                    },
+                    "username": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The binding's username, typed before the password. Not a secret."
+                    },
+                    "selectors": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Form selectors set when the site was set up. A bridge prefers these to a selector the agent passes.",
+                      "properties": {
+                        "username": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "password": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
                     }
                   }
                 }
