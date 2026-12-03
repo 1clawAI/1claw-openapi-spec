@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.82"
+    version: "0.61.83"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -22523,6 +22523,30 @@ paths:
                                     items:
                                         type: string
                                     description: Identity-provider hosts the login legitimately bounces through.
+                                form_fingerprint:
+                                    type: object
+                                    description: "What the login form looks like. Optional, but a binding without one skips the drift check: the credential is typed into whatever form is at an allowed host."
+                                    required: [path_pattern]
+                                    properties:
+                                        path_pattern:
+                                            type: string
+                                            description: Prefix the form's path must start with, e.g. `/login`.
+                                        field_names:
+                                            type: array
+                                            items:
+                                                type: string
+                                            description: Fields that must be present. Extra fields are fine.
+                                username:
+                                    type: string
+                                    maxLength: 320
+                                    description: "The account name for this login. Not secret; returned in listings and in the `x-1claw-username` header on consume, so a site works on a second machine without a local profile."
+                                selectors:
+                                    type: object
+                                    description: CSS selectors for the login form's fields. Each at most 512 characters.
+                                    properties:
+                                        username: { type: string }
+                                        password: { type: string }
+                                        submit: { type: string }
             responses:
                 '201':
                     description: Created. Every field is a pointer or a policy; none is secret.
@@ -22558,6 +22582,202 @@ paths:
                     description: Not a human caller
                 '404':
                     description: Binding not found
+    /v1/browser/setup-requests:
+        post:
+            tags: [Browser Bridge]
+            summary: "Start a hosted setup. Public: the client holds no 1Claw credential. Returns a 1claw.co approval link, a code to show the user, and a poll secret."
+            description: |
+                The user opens `approve_url` signed in, checks the code matches, types the site
+                password on that page, and approves with one passkey (or authenticator app)
+                confirmation. That one confirmation covers storing the password, creating the
+                binding, pairing the device and giving the agent read access. The client then
+                polls `/v1/browser/setup-requests/{id}/poll`.
+
+                Sent with an `x-1claw-bridge-credential` header from an already-paired bridge,
+                the request reuses that device instead of pairing a new one, and `device` may be
+                omitted. Limited to 20 requests per address per hour; a request expires after 15
+                minutes.
+            operationId: create_browser_setup_request
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [site]
+                            properties:
+                                client_name:
+                                    type: string
+                                    maxLength: 120
+                                    description: Shown to the user, e.g. "1Claw Inject for Claude Desktop".
+                                device:
+                                    type: object
+                                    description: Required unless sent by a paired bridge.
+                                    required: [label, public_key_pin]
+                                    properties:
+                                        label: { type: string, maxLength: 120 }
+                                        public_key_pin: { type: string, description: "Pinned on first use for this label, as with POST /v1/browser/devices." }
+                                        platform: { type: string }
+                                        bridge_version: { type: string }
+                                site:
+                                    type: object
+                                    required: [label, login_url, allowed_hosts]
+                                    description: Validated exactly as POST /v1/browser/credentials validates a binding, so a request the user is shown is one approval will accept.
+                                    properties:
+                                        label: { type: string }
+                                        login_url: { type: string }
+                                        allowed_hosts: { type: array, items: { type: string } }
+                                        sso_hosts: { type: array, items: { type: string } }
+                                        username: { type: string }
+                                        selectors:
+                                            type: object
+                                            properties:
+                                                username: { type: string }
+                                                password: { type: string }
+                                                submit: { type: string }
+                                        form_fingerprint:
+                                            type: object
+                                            properties:
+                                                path_pattern: { type: string }
+                                                field_names: { type: array, items: { type: string } }
+                                        secret_path:
+                                            type: string
+                                            description: Defaults to `browser/<first allowed host>`.
+                                agent_id:
+                                    type: string
+                                    format: uuid
+                                    description: An agent the client already holds a key for. Omit and approval creates one that can read only this secret.
+            responses:
+                '201':
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    request_id: { type: string, format: uuid }
+                                    user_code: { type: string, description: "XXXX-XXXX. Show it to the user; the approval page shows the same code." }
+                                    approve_url: { type: string }
+                                    poll_secret: { type: string, description: "bsp_ prefixed. Returned once; only its hash is kept." }
+                                    interval: { type: integer, description: Seconds between polls. }
+                                    expires_in: { type: integer }
+                '400':
+                    description: The site would not be accepted as a binding, or device is missing
+                '429':
+                    description: Too many setup requests from this address
+    /v1/browser/setup-requests/{id}/poll:
+        parameters:
+            - name: id
+              in: path
+              required: true
+              schema: { type: string, format: uuid }
+        post:
+            tags: [Browser Bridge]
+            summary: "Poll a hosted setup. The first poll after approval receives the device credential and, when one was created, the agent key. Both are minted then and returned once."
+            operationId: poll_browser_setup_request
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [poll_secret]
+                            properties:
+                                poll_secret: { type: string }
+            responses:
+                '200':
+                    description: "`status` is pending, denied, expired, approved (credentials included, this once) or delivered (already collected; ids only)."
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    status: { type: string, enum: [pending, denied, expired, approved, delivered] }
+                                    interval: { type: integer }
+                                    api_url: { type: string }
+                                    org_id: { type: string, format: uuid }
+                                    vault_id: { type: string, format: uuid }
+                                    secret_path: { type: string }
+                                    binding:
+                                        type: object
+                                        description: The binding as GET /v1/browser/credentials renders it.
+                                    device_id: { type: string, format: uuid }
+                                    bridge_credential: { type: [string, "null"], description: "bb_ credential, present only when this delivery paired the device." }
+                                    agent_id: { type: string, format: uuid }
+                                    agent_api_key: { type: [string, "null"], description: "ocv_ key, present only when this delivery created the agent." }
+                '404':
+                    description: No such request, or the poll secret is wrong. The two are not distinguished.
+    /v1/browser/setup-requests/{id}:
+        parameters:
+            - name: id
+              in: path
+              required: true
+              schema: { type: string, format: uuid }
+        get:
+            tags: [Browser Bridge]
+            summary: "Review a hosted setup before deciding: the code, the device, the site, the requesting address. Signed-in humans only; a decided request is visible only to whoever decided it."
+            operationId: get_browser_setup_request
+            responses:
+                '200':
+                    description: The request
+                '403':
+                    description: Not a human caller
+                '404':
+                    description: Not found, or decided by someone else
+    /v1/browser/setup-requests/{id}/approve:
+        parameters:
+            - name: id
+              in: path
+              required: true
+              schema: { type: string, format: uuid }
+        post:
+            tags: [Browser Bridge]
+            summary: "Approve a hosted setup with one step-up confirmation (purpose `browser.setup`, passkey or authenticator app once either is enrolled)."
+            description: "Stores the password (when given), creates the binding and, for an existing agent, grants it read on the one secret. Pairing and agent creation complete on the client's next poll. The agent grant passes the same gate as POST /v1/vaults/{id}/policies, so an org that requires approvals for `policy.create` gets a 202 pending approval."
+            operationId: approve_browser_setup_request
+            parameters:
+                - name: X-Auth-Confirm
+                  in: header
+                  required: true
+                  schema: { type: string }
+                  description: A rat_ token from POST /v1/auth/reauth/complete with purpose `browser.setup`.
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                vault_id: { type: string, format: uuid, description: "Defaults to the `browser-logins` vault, created if missing." }
+                                username: { type: string }
+                                password: { type: string, description: May be omitted only when a secret already exists at the binding's path. }
+            responses:
+                '200':
+                    description: Approved
+                '202':
+                    description: The agent grant needs control-plane approvals first
+                '400':
+                    description: No password and nothing stored yet, or an unusable vault
+                '403':
+                    description: Step-up not satisfied, not a human, or the device or agent is in another org
+                '409':
+                    description: Already decided or expired
+    /v1/browser/setup-requests/{id}/deny:
+        parameters:
+            - name: id
+              in: path
+              required: true
+              schema: { type: string, format: uuid }
+        post:
+            tags: [Browser Bridge]
+            summary: Deny a hosted setup. Nothing is created.
+            operationId: deny_browser_setup_request
+            responses:
+                '200':
+                    description: Denied
+                '409':
+                    description: Already decided or expired
     /v1/agents/{id}/browser/sessions:
         parameters:
             - name: id
@@ -22569,7 +22789,11 @@ paths:
         post:
             tags: [Browser Bridge]
             summary: "Open a browser session. Accepts a paired bridge credential only — an agent token is refused, so a session cannot be bootstrapped on an unpaired machine."
+            description: "The `bb_` credential is the authority here, so no bearer is needed. A bearer, when sent, is still verified as before."
             operationId: create_browser_session
+            security:
+                - {}
+                - BearerAuth: []
             parameters:
                 - name: x-1claw-bridge-credential
                   in: header
@@ -22744,6 +22968,10 @@ paths:
             tags: [Browser Bridge]
             summary: "Redeem a grant for the credential it authorised. Takes the browser session token and the bridge credential, and refuses an agent principal — the agent asks which binding, the bridge collects the answer."
             operationId: consume_browser_fill
+            description: "Authorised by the bridge credential and the session token; no bearer is needed. A bearer, when sent, is still verified, and an agent principal is refused."
+            security:
+                - {}
+                - BearerAuth: []
             parameters:
                 - name: x-1claw-bridge-credential
                   in: header
@@ -22792,6 +23020,16 @@ paths:
                                 type: string
                                 format: byte
                             description: "The binding's form fingerprint, base64-encoded JSON, when it has one. Base64 because a fingerprint naming a non-ASCII field is not a legal header value as raw JSON."
+                        x-1claw-username:
+                            schema:
+                                type: string
+                                format: byte
+                            description: The binding's username, base64-encoded, when it has one.
+                        x-1claw-selectors:
+                            schema:
+                                type: string
+                                format: byte
+                            description: "The binding's `{username, password, submit}` selectors, base64-encoded JSON, when it has them."
                     content:
                         application/octet-stream:
                             schema:
