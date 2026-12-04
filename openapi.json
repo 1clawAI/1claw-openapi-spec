@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.87",
+    "version": "0.61.88",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -35133,6 +35133,286 @@
           },
           "409": {
             "description": "Already decided or expired"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/browser/setup-requests": {
+      "post": {
+        "tags": [
+          "Browser Bridge",
+          "Platform"
+        ],
+        "summary": "Ask one of your customers to approve a Browser Bridge site, with their own passkey.",
+        "description": "For customers with no 1Claw login (created through the Platform API). Same body as\n`POST /v1/browser/setup-requests`; the password is stored in the connection's vault and\n`agent_id`, if given, must be one of the connection's agents. Send the returned\n`approve_url` to the customer: it opens a 1claw.co page where they type the password and\napprove with a passkey, created at their first approval and required after that. You never\nsee the password, and after the first approval you cannot approve for them. Poll with\n`poll_secret` at `/v1/browser/setup-requests/{id}/poll` as for any hosted setup. Passkey\nnotices go to the customer's email (the one they were upserted with, or `metadata.email`).\n",
+        "operationId": "create_customer_browser_setup_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "As POST /v1/browser/setup-requests: client_name, device, site, agent_id."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "request_id, user_code, approve_url (for the customer), poll_secret, interval, expires_in"
+          },
+          "400": {
+            "description": "An invalid site or device, an agent outside the connection, a connection without a vault, or a customer with no email address"
+          },
+          "404": {
+            "description": "Not one of this app's connections"
+          },
+          "409": {
+            "description": "The connection is disconnected"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/browser/approver-reset": {
+      "post": {
+        "tags": [
+          "Browser Bridge",
+          "Platform"
+        ],
+        "summary": "Reset a customer's approval passkeys (they lost them). Takes effect after 72 hours unless the customer cancels.",
+        "description": "Emails the customer a cancel link. Their old passkey keeps working during the wait, and approving with it cancels the reset. After 72 hours their next approval enrols a new passkey.",
+        "operationId": "request_customer_approver_reset",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{status: pending, effective_at}"
+          },
+          "409": {
+            "description": "The customer has no passkey yet"
+          }
+        }
+      }
+    },
+    "/v1/browser/customer-approvals/{id}": {
+      "get": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "What a platform's customer is asked to approve, with the WebAuthn options for it. Public; the link token is the credential.",
+        "operationId": "get_customer_approval",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The token from approve_url."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request (site, code, platform name), needs_enrollment, reset_pending_until, and webauthn: a registration on the first approval (mode register), an assertion after that (mode assert, with add_device options to register another device)."
+          },
+          "404": {
+            "description": "Unknown request or wrong token (indistinguishable)"
+          }
+        }
+      }
+    },
+    "/v1/browser/customer-approvals/{id}/approve": {
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "Approve as the platform's customer: the password, and a passkey registration (first time) or assertion (after).",
+        "operationId": "approve_customer_approval",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "totp_secret": {
+                    "type": "string"
+                  },
+                  "registration": {
+                    "type": "object",
+                    "description": "credential_id, client_data_json, attestation_object (first approval)"
+                  },
+                  "assertion": {
+                    "type": "object",
+                    "description": "credential_id, client_data_json, authenticator_data, signature (later approvals)"
+                  },
+                  "add_registration": {
+                    "type": "object",
+                    "description": "With an assertion: register another device too"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: approved, binding_id, vault_id, enrolled}"
+          },
+          "400": {
+            "description": "Missing or wrong ceremony, bad password or key, or any check a hosted approval makes"
+          },
+          "403": {
+            "description": "A passkey that is not this customer's, or a challenge for something else"
+          },
+          "404": {
+            "description": "Unknown request or wrong token"
+          }
+        }
+      }
+    },
+    "/v1/browser/customer-approvals/{id}/deny": {
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "Deny as the platform's customer.",
+        "operationId": "deny_customer_approval",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Denied"
+          },
+          "409": {
+            "description": "Already decided or expired"
+          }
+        }
+      }
+    },
+    "/v1/browser/customer-approver-resets/cancel": {
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "Cancel a pending passkey reset, with the token from the customer's email.",
+        "operationId": "cancel_customer_approver_reset",
+        "security": [
+          {}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancelled"
+          },
+          "404": {
+            "description": "Not found, or already cancelled or applied"
           }
         }
       }
