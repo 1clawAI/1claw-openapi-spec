@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.88",
+    "version": "0.61.89",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -35163,7 +35163,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "As POST /v1/browser/setup-requests: client_name, device, site, agent_id."
+                "description": "As POST /v1/browser/setup-requests: client_name, device, site, agent_id; plus optional approver_ref to address it to a team member (only their passkey can approve it)."
               }
             }
           }
@@ -35375,6 +35375,363 @@
           },
           "409": {
             "description": "Already decided or expired"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/browser/approvers": {
+      "get": {
+        "tags": [
+          "Browser Bridge",
+          "Platform"
+        ],
+        "summary": "List the customer's team members who may approve their own sign-ins.",
+        "operationId": "list_customer_approver_members",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{owner_has_passkey, members: [{member_id, approver_ref, email, display_name, status (pending_owner | awaiting_enrollment | active), approved_at, enrolled_at, created_at}]}"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Browser Bridge",
+          "Platform"
+        ],
+        "summary": "Propose a team member who may approve their own sign-ins. The account owner must approve with their passkey.",
+        "description": "For a customer account used by a team. The owner (the connection's existing approver)\nis emailed and must approve the member with their own passkey; the member is then\nemailed a link to set up their passkey. That link is never returned to you, so you\ncannot add an approver you control. Re-proposing an existing member (a lost passkey)\nreplaces their passkeys once the owner approves. Then address a setup request to the\nmember with `approver_ref` on `POST .../browser/setup-requests`.\n",
+        "operationId": "propose_customer_approver_member",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "approver_ref",
+                  "email"
+                ],
+                "properties": {
+                  "approver_ref": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Your own id for this person, unique per connection"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "display_name": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The member (status pending_owner) and owner_approve_url, which only works with the owner's passkey"
+          },
+          "400": {
+            "description": "Missing approver_ref, an invalid email, or an owner with no email address"
+          },
+          "409": {
+            "description": "The owner has no passkey yet (they set one up by approving a sign-in), or an active member with a different email"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/browser/approvers/{approver_ref}": {
+      "delete": {
+        "tags": [
+          "Browser Bridge",
+          "Platform"
+        ],
+        "summary": "Remove a team member and revoke their passkeys.",
+        "operationId": "remove_customer_approver_member",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "approver_ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed"
+          },
+          "404": {
+            "description": "No member with that approver_ref"
+          }
+        }
+      }
+    },
+    "/v1/browser/customer-approver-members/{id}/owner": {
+      "get": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "The owner's page for approving a team member: who is asking, and a WebAuthn assertion challenge. Public; the emailed link token is the credential.",
+        "operationId": "get_customer_member_for_owner",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{platform_name, member: {email, display_name, replaces_existing}, webauthn}"
+          },
+          "404": {
+            "description": "Link not found or expired"
+          }
+        }
+      }
+    },
+    "/v1/browser/customer-approver-members/{id}/owner/approve": {
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "The owner approves a team member with their passkey. The member is emailed a link to set up theirs.",
+        "operationId": "approve_customer_member",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t",
+                  "assertion"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  },
+                  "assertion": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: awaiting_enrollment, email}"
+          },
+          "403": {
+            "description": "Not one of the owner's passkeys"
+          },
+          "404": {
+            "description": "Link not found or expired"
+          }
+        }
+      }
+    },
+    "/v1/browser/customer-approver-members/{id}/owner/deny": {
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "The owner declines a team member.",
+        "operationId": "deny_customer_member",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Removed"
+          },
+          "404": {
+            "description": "Link not found or expired"
+          }
+        }
+      }
+    },
+    "/v1/browser/customer-approver-members/{id}/enroll": {
+      "get": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "A team member's passkey setup page: WebAuthn registration options. Public; the link emailed to the member is the credential.",
+        "operationId": "get_customer_member_enrollment",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{platform_name, member, webauthn}"
+          },
+          "404": {
+            "description": "Link not found, used or expired"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "A team member sets up their passkey. The link works once.",
+        "operationId": "enroll_customer_member",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t",
+                  "registration"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  },
+                  "registration": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: active}"
+          },
+          "404": {
+            "description": "Link not found, used or expired"
           }
         }
       }
