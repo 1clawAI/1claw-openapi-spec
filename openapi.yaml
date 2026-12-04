@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.85"
+    version: "0.61.86"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -22547,6 +22547,10 @@ paths:
                                         username: { type: string }
                                         password: { type: string }
                                         submit: { type: string }
+                                        totp: { type: string, description: "The authenticator-code field on the page after the password. Defaults to common one-time-code fields." }
+                                totp_secret_path:
+                                    type: string
+                                    description: "A secret in the same vault holding the site's authenticator (TOTP) key, base32 or an otpauth:// URI. The vault computes the current code at fill time and sends only the digits; the key never leaves the vault. Must differ from secret_path."
             responses:
                 '201':
                     description: Created. Every field is a pointer or a policy; none is secret.
@@ -22647,6 +22651,9 @@ paths:
                                                 username: { type: string }
                                                 password: { type: string }
                                                 submit: { type: string }
+                                                totp: { type: string }
+                                        totp_secret_path: { type: [string, "null"] }
+                                        has_totp: { type: boolean }
                                         form_fingerprint:
                                             type: object
                                             properties:
@@ -22763,6 +22770,7 @@ paths:
                                 vault_id: { type: string, format: uuid, description: "Defaults to the `browser-logins` vault, created if missing." }
                                 username: { type: string }
                                 password: { type: string, description: May be omitted only when a secret already exists at the binding's path. }
+                                totp_secret: { type: string, description: "Opt-in. The site's authenticator key (base32 or otpauth:// URI), stored at `<secret_path>-totp`. Checked before the step-up is spent; the agent is granted read on it with the password." }
             responses:
                 '200':
                     description: Approved
@@ -22970,6 +22978,12 @@ paths:
                                             username: { type: [string, "null"] }
                                             password: { type: [string, "null"] }
                                             submit: { type: [string, "null"] }
+                                            totp: { type: [string, "null"] }
+                                    has_totp:
+                                        type: boolean
+                                        description: "The binding has an authenticator key; the current code comes with the password at consume."
+                                    allowed_hosts: { type: array, items: { type: string }, description: "Hosts a sign-in may continue on, e.g. to a code page." }
+                                    sso_hosts: { type: array, items: { type: string } }
                 '400':
                     description: Missing or unsupported bridge version
                 '403':
@@ -23050,7 +23064,17 @@ paths:
                             schema:
                                 type: string
                                 format: byte
-                            description: "The binding's `{username, password, submit}` selectors, base64-encoded JSON, when it has them."
+                            description: "The binding's `{username, password, submit, totp}` selectors, base64-encoded JSON, when it has them."
+                        x-1claw-totp:
+                            schema:
+                                type: string
+                                pattern: "^[0-9]{4,10}$"
+                            description: "The current authenticator code, when the binding has a TOTP key. Digits only, valid for one window; within 7 seconds of a window's end it is the next window's code. The key itself is never sent."
+                        x-1claw-totp-error:
+                            schema:
+                                type: string
+                                enum: [unavailable]
+                            description: "The binding has a TOTP key but no code could be made (key missing or unreadable). The password is still delivered."
                     content:
                         application/octet-stream:
                             schema:
