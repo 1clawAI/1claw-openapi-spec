@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.86"
+    version: "0.61.87"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -22782,6 +22782,70 @@ paths:
                     description: Step-up not satisfied, not a human, or the device or agent is in another org
                 '409':
                     description: Already decided or expired
+    /v1/browser/setup-requests/approve-batch:
+        post:
+            tags: [Browser Bridge]
+            summary: "Approve several named hosted setups with one step-up confirmation (purpose `browser.setup`)."
+            description: |
+                One confirmation covers exactly the listed requests (1 to 20, each once), never
+                "everything pending". Every item is checked first with no side effects, as a single
+                approval would be; one that fails stops the batch before the confirmation is spent,
+                and the error names its user code. Then each is claimed and written in turn, and the
+                answer reports each. The dashboard page is `/browser-setup/batch?ids=<id>,<id>`.
+            operationId: approve_browser_setup_batch
+            parameters:
+                - name: X-Auth-Confirm
+                  in: header
+                  required: true
+                  schema: { type: string }
+                  description: A rat_ token from POST /v1/auth/reauth/complete with purpose `browser.setup`.
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [items]
+                            properties:
+                                items:
+                                    type: array
+                                    minItems: 1
+                                    maxItems: 20
+                                    items:
+                                        type: object
+                                        required: [id]
+                                        properties:
+                                            id: { type: string, format: uuid }
+                                            vault_id: { type: string, format: uuid }
+                                            username: { type: string }
+                                            password: { type: string }
+                                            totp_secret: { type: string }
+            responses:
+                '200':
+                    description: Each item's outcome
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    approved: { type: integer }
+                                    results:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                id: { type: string, format: uuid }
+                                                user_code: { type: string }
+                                                status: { type: string, enum: [approved, failed] }
+                                                binding_id: { type: string, format: uuid }
+                                                vault_id: { type: string, format: uuid }
+                                                error: { type: string }
+                '400':
+                    description: Empty, too long, a repeated id, or an item that would be refused (named by its code)
+                '403':
+                    description: Step-up not satisfied, not a human, or an item's device or agent is in another org
+                '409':
+                    description: An item is already decided or expired
     /v1/browser/setup-requests/{id}/deny:
         parameters:
             - name: id
