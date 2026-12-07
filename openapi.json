@@ -2883,6 +2883,15 @@
               "type": "string"
             },
             "description": "Filter by path prefix"
+          },
+          {
+            "name": "latest",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Return only the newest version of each path. Without it the list has one\nentry per stored version.\n"
           }
         ],
         "responses": {
@@ -19027,6 +19036,247 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connectionId}/audit": {
+      "get": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Audit events for one connection",
+        "description": "The connected end user's audit events that concern this connection: actions by the\nconnection's agents, actions on those agents (by the user or anyone in their org),\nand actions by your app. The user's own sign-ins, other agents and other apps'\nactivity are not included. Newest first. plt_ auth only.\n",
+        "operationId": "listConnectionAudit",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connectionId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "description": "Only events with this action, such as `agent.key_rotated`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "description": "Only events at or after this time (RFC 3339).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Events, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "events",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "actor_type": {
+                            "type": "string"
+                          },
+                          "actor_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "resource_type": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "resource_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "metadata": {
+                            "type": "object"
+                          },
+                          "timestamp": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connectionId}/agents/{agentId}/rotate-key": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Rotate the API key of an agent your app provisioned",
+        "description": "Replaces the agent's API key and returns the new one once. The old key, every\ntoken it was exchanged for, and every share link the agent created stop working\nbefore the response is written.\n\nOnly for an agent your app provisioned on this connection (`403` otherwise, even\nwhen the connection lists it). Refused with `403` when the end user has locked the\nagent against platform changes, since rotating would hand your app a working key\nfor an agent its owner took back; deactivate it instead. Audited\n`agent.key_rotated` in the end user's org, with the connection id. plt_ auth only.\n",
+        "operationId": "rotateConnectionAgentKey",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connectionId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agentId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotateConnectionAgentKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connectionId}/agents/{agentId}/deactivate": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Deactivate an agent your app provisioned",
+        "description": "Switches the agent off, revokes its outstanding tokens, removes its share links and\nrevokes any Bankr key leases. Off only: switching it back on is the end user's\ndecision. Safe to retry; `changed` is false when the agent was already off.\n\nOnly for an agent your app provisioned on this connection (`403` otherwise). Allowed\nfor an agent the end user has locked, since it gives your app nothing. Audited\n`agent.deactivated` in the end user's org, with the connection id. plt_ auth only.\n",
+        "operationId": "deactivateConnectionAgent",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connectionId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agentId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The agent is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeactivateConnectionAgentResponse"
+                }
+              }
+            }
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -41572,6 +41822,52 @@
           }
         }
       },
+      "RotateConnectionAgentKeyResponse": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "api_key",
+          "tokens_revoked"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "api_key": {
+            "type": "string",
+            "description": "The new key (`ocv_...`). Shown once."
+          },
+          "tokens_revoked": {
+            "type": "integer",
+            "description": "Tokens the old key had been exchanged for, now refused."
+          }
+        }
+      },
+      "DeactivateConnectionAgentResponse": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "is_active",
+          "changed"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_active": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "False when the agent was already off."
+          }
+        }
+      },
       "PatchConnectionAgentResponse": {
         "type": "object",
         "properties": {
@@ -55221,13 +55517,28 @@
               "type": "object",
               "properties": {
                 "type": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The rule family that matched. One of `command_injection`, `encoding`,\n`social_engineering`, `network_threat`, `pii`, `prompt_injection`.\nTreat it as an open set: a new family may be added without a version\nchange, so an unknown value should be handled, not rejected.\n",
+                  "enum": [
+                    "command_injection",
+                    "encoding",
+                    "social_engineering",
+                    "network_threat",
+                    "pii",
+                    "prompt_injection"
+                  ]
                 },
                 "pattern": {
                   "type": "string"
                 },
                 "severity": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "critical"
+                  ]
                 }
               }
             }
