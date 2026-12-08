@@ -37145,7 +37145,7 @@
           "Browser Bridge"
         ],
         "summary": "Begin rotating a site's password. Like authorising a fill: the bridge credential, the session token AND the agent's token.",
-        "description": "The site login must have rotation turned on by its owner (`PUT /v1/browser/credentials/{id}/rotation`), and the\nagent's vault policy must allow reading and writing the password. The vault generates the new password and saves\nit as `<path>.pending-rotation` before returning. One rotation per login at a time.\n",
+        "description": "The site login must have rotation turned on by its owner (`PUT /v1/browser/credentials/{id}/rotation`), and the\nagent's vault policy must allow reading and writing the password. The vault generates the new password and saves\nit as `<path>-pending-rotation` before returning. One rotation per login at a time.\n",
         "operationId": "begin_browser_rotation",
         "requestBody": {
           "required": true,
