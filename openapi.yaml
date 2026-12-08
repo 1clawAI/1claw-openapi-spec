@@ -23854,7 +23854,7 @@ paths:
             description: |
                 The site login must have rotation turned on by its owner (`PUT /v1/browser/credentials/{id}/rotation`), and the
                 agent's vault policy must allow reading and writing the password. The vault generates the new password and saves
-                it as `<path>.pending-rotation` before returning. One rotation per login at a time.
+                it as `<path>-pending-rotation` before returning. One rotation per login at a time.
             operationId: begin_browser_rotation
             requestBody:
                 required: true
