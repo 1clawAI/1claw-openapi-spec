@@ -36091,6 +36091,260 @@
         }
       }
     },
+    "/v1/platform/connections/{connection_id}/runtimes/{runtime_id}/browser/pair-requests": {
+      "post": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "Ask a connected user to pair the Browser Bridge in one of their browser runtimes, approved with their passkey on 1claw.co.",
+        "description": "Send the user approve_url and show user_code. On approval the runtime's bridge device is paired (any earlier one revoked); it takes effect on the runtime's next start. The user is emailed. 15-minute expiry, at most 5 open per connection.",
+        "operationId": "create_runtime_pair_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runtime_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 280
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "request_id, connection_id, runtime_id, status, user_code, approve_url, interval, expires_in, expires_at"
+          },
+          "400": {
+            "description": "Not a browser runtime, a reason over 280 characters, or a user with no email"
+          },
+          "404": {
+            "description": "Not this app's connection, or not one of its runtimes"
+          },
+          "429": {
+            "description": "5 open requests already"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/runtimes/{runtime_id}/browser/pair-requests/{request_id}": {
+      "get": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "The outcome of a runtime pairing request.",
+        "operationId": "get_runtime_pair_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runtime_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "request_id, connection_id, runtime_id, status, created_at, expires_at, decided_at"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/v1/runtime-pair-approvals/{id}": {
+      "get": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "What a user is asked to pair, with the WebAuthn options. Public; the link token is the credential.",
+        "operationId": "get_runtime_pair_approval",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "status, platform_name, runtime_name, reason, user_code, requester_ip, expires_at; while pending also webauthn"
+          },
+          "404": {
+            "description": "No such request",
+            "or the wrong token": null
+          }
+        }
+      }
+    },
+    "/v1/runtime-pair-approvals/{id}/approve": {
+      "post": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "Approve pairing with the user's passkey. Public; the link token and the passkey are the credentials.",
+        "operationId": "approve_runtime_pair",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  },
+                  "registration": {
+                    "type": "object"
+                  },
+                  "assertion": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: approved, runtime_id, device_id, enrolled, note}"
+          },
+          "409": {
+            "description": "No longer pending"
+          }
+        }
+      }
+    },
+    "/v1/runtime-pair-approvals/{id}/deny": {
+      "post": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "Deny pairing. Public; the link token alone can deny.",
+        "operationId": "deny_runtime_pair",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: denied}"
+          },
+          "409": {
+            "description": "No longer pending"
+          }
+        }
+      }
+    },
     "/v1/platform/connections/{connection_id}/browser/approver-reset": {
       "post": {
         "tags": [
