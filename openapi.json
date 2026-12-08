@@ -35699,6 +35699,258 @@
         }
       }
     },
+    "/v1/platform/connections/{connection_id}/reveal-requests": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Ask a connected user to see one of their secrets on 1claw.co, confirmed with their passkey. Your app never receives the value.",
+        "description": "Send the returned `approve_url` to the user and show `user_code` beside it. The 1claw.co page names\nthe secret and your app; the user confirms with their passkey (created at their first approval,\nshared with delegation and Browser Bridge approval for this connection) and the value is shown in\ntheir browser once. The user is emailed a record of every reveal. Poll\n`GET .../reveal-requests/{request_id}` for the outcome; it never includes the value.\n\n`vault_id` must be one of the connection's vaults (default: the first). Key-type secrets\n(`private_key`, `ssh_key`) are refused. At most 5 open requests per connection; each expires after\n10 minutes and reveals at most once.\n",
+        "operationId": "create_reveal_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "example": "logins/bank"
+                  },
+                  "vault_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 280,
+                    "description": "Shown to the user as the reason you gave. Plain text."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "request_id, connection_id, vault_id, path, status (pending), user_code, approve_url (for the user), interval, expires_in, expires_at"
+          },
+          "400": {
+            "description": "A vault outside the connection, an invalid path, a key-type secret, a reason over 280 characters, or a user with no email address"
+          },
+          "404": {
+            "description": "Not one of this app's connections, or no secret at that path"
+          },
+          "409": {
+            "description": "The connection is disconnected"
+          },
+          "429": {
+            "description": "The connection already has 5 open requests"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/reveal-requests/{request_id}": {
+      "get": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "The outcome of a reveal request: pending, revealed, denied or expired. Never the value.",
+        "operationId": "get_reveal_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "request_id, connection_id, vault_id, path, status, created_at, expires_at, decided_at"
+          },
+          "404": {
+            "description": "Not this app's request on this connection"
+          }
+        }
+      }
+    },
+    "/v1/reveal-approvals/{id}": {
+      "get": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "What a connected user is asked to see, with the WebAuthn options. Public; the link token is the credential.",
+        "operationId": "get_reveal_approval",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "status, platform_name, vault_name, path, reason, user_code, requester_ip, expires_at; while pending also needs_enrollment, reset_pending_until and webauthn"
+          },
+          "404": {
+            "description": "No such request, or the wrong token"
+          }
+        }
+      }
+    },
+    "/v1/reveal-approvals/{id}/reveal": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Show the secret, after the user's passkey. Public; the link token and the passkey are the credentials. Once per request; Cache-Control no-store.",
+        "operationId": "reveal_secret_on_page",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  },
+                  "registration": {
+                    "type": "object"
+                  },
+                  "assertion": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: revealed, path, secret_type, value, enrolled}"
+          },
+          "400": {
+            "description": "Missing or invalid passkey data"
+          },
+          "403": {
+            "description": "A passkey challenge issued for something else"
+          },
+          "409": {
+            "description": "No longer pending (already revealed, denied or expired)"
+          }
+        }
+      }
+    },
+    "/v1/reveal-approvals/{id}/deny": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Deny a reveal request. Public; the link token alone can deny.",
+        "operationId": "deny_reveal",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: denied}"
+          },
+          "409": {
+            "description": "No longer pending"
+          }
+        }
+      }
+    },
     "/v1/platform/connections/{connection_id}/browser/approver-reset": {
       "post": {
         "tags": [
