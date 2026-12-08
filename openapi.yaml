@@ -22979,6 +22979,154 @@ paths:
                     description: Not one of this app's connections
                 '409':
                     description: The connection is disconnected
+    /v1/platform/connections/{connection_id}/delegation-requests:
+        post:
+            tags: [Platform]
+            summary: "Ask a connected user to let your app act on their account, approved with their passkey on 1claw.co."
+            description: |
+                The supported way to turn on delegation for a connection. Send the returned `approve_url` to the
+                user and show them `user_code` beside it. The link opens a 1claw.co page that lists the scopes in
+                plain words; the user approves with a passkey, created at their first approval (and shared with
+                Browser Bridge customer approval for this connection) and required after that. On approval,
+                delegation is on with exactly these scopes, replacing any earlier ones, and the user is emailed a
+                record. Poll `GET .../delegation-requests/{request_id}` for the outcome. A claim-link session cannot
+                turn delegation on.
+
+                Name the scopes you need; `*` is refused. At most 5 open requests per connection; each expires
+                after 15 minutes.
+            operationId: create_delegation_request
+            parameters:
+                - name: connection_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [scopes]
+                            properties:
+                                scopes:
+                                    type: array
+                                    items: { type: string }
+                                    example: ["agents:read", "secrets:write"]
+                                    description: "Delegation scopes: a resource (vaults, agents, secrets, policies, bindings, automations, runtimes, memory, chat, discovery, audit) alone or with :read, :write or :*."
+                                reason:
+                                    type: string
+                                    maxLength: 280
+                                    description: "Shown to the user as the reason you gave. Plain text."
+            responses:
+                '201':
+                    description: "request_id, connection_id, status (pending), scopes, user_code, approve_url (for the user), interval, expires_in, expires_at"
+                '400':
+                    description: "No scopes, `*`, an unknown scope, a reason over 280 characters, or a user with no email address"
+                '404':
+                    description: Not one of this app's connections
+                '409':
+                    description: The connection is disconnected
+                '429':
+                    description: The connection already has 5 open requests
+    /v1/platform/connections/{connection_id}/delegation-requests/{request_id}:
+        get:
+            tags: [Platform]
+            summary: "The outcome of a delegation request: pending, approved, denied or expired."
+            operationId: get_delegation_request
+            parameters:
+                - name: connection_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - name: request_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '200':
+                    description: "request_id, connection_id, status, scopes, created_at, expires_at, decided_at"
+                '404':
+                    description: Not this app's request on this connection
+    /v1/delegation-approvals/{id}:
+        get:
+            tags: [Platform]
+            summary: "What a connected user is asked to approve, with the WebAuthn options for it. Public; the link token is the credential."
+            operationId: get_delegation_approval
+            security: [{}]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - name: t
+                  in: query
+                  required: true
+                  schema: { type: string }
+                  description: The token from the approval link
+            responses:
+                '200':
+                    description: "status, platform_name, scopes, current_scopes, reason, user_code, requester_ip, expires_at; while pending also needs_enrollment, reset_pending_until and webauthn (register or assert options)"
+                '404':
+                    description: No such request, or the wrong token
+                '409':
+                    description: The connection is disconnected
+    /v1/delegation-approvals/{id}/approve:
+        post:
+            tags: [Platform]
+            summary: "Approve a delegation request with the user's passkey. Public; the link token and the passkey are the credentials."
+            operationId: approve_delegation
+            security: [{}]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [t]
+                            properties:
+                                t: { type: string }
+                                registration: { type: object, description: "First approval: the new passkey (credential_id, client_data_json, attestation_object)." }
+                                assertion: { type: object, description: "Later approvals: credential_id, client_data_json, authenticator_data, signature." }
+                                add_registration: { type: object, description: "With an assertion, optionally a passkey for another device." }
+            responses:
+                '200':
+                    description: "{status: approved, scopes, enrolled}"
+                '400':
+                    description: Missing or invalid passkey data
+                '403':
+                    description: A passkey challenge issued for something else
+                '409':
+                    description: No longer pending (decided or expired)
+    /v1/delegation-approvals/{id}/deny:
+        post:
+            tags: [Platform]
+            summary: "Deny a delegation request. Public; the link token alone can deny, since denying changes nothing."
+            operationId: deny_delegation
+            security: [{}]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [t]
+                            properties:
+                                t: { type: string }
+            responses:
+                '200':
+                    description: "{status: denied}"
+                '409':
+                    description: No longer pending
     /v1/platform/connections/{connection_id}/browser/approver-reset:
         post:
             tags: [Browser Bridge, Platform]
