@@ -34950,6 +34950,110 @@
         }
       }
     },
+    "/v1/browser/credentials/{id}/rotation": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "Turn password rotation on or off for a site login, or change its settings. Signed-in people only; turning it on needs a strong step-up (X-Auth-Confirm, purpose browser.credential.rotation).",
+        "operationId": "set_browser_credential_rotation",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "change_password_url": {
+                    "type": "string",
+                    "description": "https, on one of the login's allowed hosts"
+                  },
+                  "selectors": {
+                    "type": "object",
+                    "required": [
+                      "current",
+                      "new"
+                    ],
+                    "properties": {
+                      "current": {
+                        "type": "string"
+                      },
+                      "new": {
+                        "type": "string"
+                      },
+                      "confirm": {
+                        "type": "string"
+                      },
+                      "submit": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "success": {
+                    "type": "object",
+                    "description": "Needs selector or url_changes",
+                    "properties": {
+                      "url_changes": {
+                        "type": "boolean"
+                      },
+                      "selector": {
+                        "type": "string"
+                      },
+                      "error_selector": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "password_policy": {
+                    "type": "object",
+                    "properties": {
+                      "length": {
+                        "type": "integer",
+                        "minimum": 12,
+                        "maximum": 64,
+                        "default": 24
+                      },
+                      "symbols": {
+                        "type": "boolean",
+                        "default": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{binding_id, rotation}"
+          },
+          "400": {
+            "description": "Invalid settings (URL off the login's hosts, no success signal, length out of range)"
+          },
+          "403": {
+            "description": "Not a signed-in person, or the step-up is missing"
+          }
+        }
+      }
+    },
     "/v1/browser/credentials/{id}": {
       "parameters": [
         {
@@ -37020,6 +37124,196 @@
           },
           "404": {
             "description": "No such binding for this org"
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/browser/rotations": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "Begin rotating a site's password. Like authorising a fill: the bridge credential, the session token AND the agent's token.",
+        "description": "The site login must have rotation turned on by its owner (`PUT /v1/browser/credentials/{id}/rotation`), and the\nagent's vault policy must allow reading and writing the password. The vault generates the new password and saves\nit as `<path>.pending-rotation` before returning. One rotation per login at a time.\n",
+        "operationId": "begin_browser_rotation",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "session_id",
+                  "binding_id"
+                ],
+                "properties": {
+                  "session_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "binding_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "{kind: rotation_grant, rotation_id, binding_id, change_password_url, selectors, success, allowed_hosts, expires_at}"
+          },
+          "403": {
+            "description": "Rotation is off for this login, or the agent's policy cannot read and write the password"
+          },
+          "404": {
+            "description": "No such login"
+          },
+          "409": {
+            "description": "A rotation of this login is already under way"
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/browser/rotations/{rotation_id}/secret": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "rotation_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "The current or the new password, each once, as bytes (no-store). Like consume: the session token and bridge credential, no agent principal.",
+        "operationId": "take_browser_rotation_secret",
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "which"
+                ],
+                "properties": {
+                  "which": {
+                    "type": "string",
+                    "enum": [
+                      "current",
+                      "new"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The password bytes (application/octet-stream)"
+          },
+          "403": {
+            "description": "Already handed over, or the rotation is over"
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/browser/rotations/{rotation_id}/finish": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "rotation_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Browser Bridge"
+        ],
+        "summary": "Report what the site showed. Only confirmed (with both passwords handed over) switches the stored password; unconfirmed keeps the new one beside it and emails the owner.",
+        "operationId": "finish_browser_rotation",
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "outcome"
+                ],
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "confirmed",
+                      "rejected",
+                      "unconfirmed"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{rotation_id, status: committed|rejected|unconfirmed, staged_path (when unconfirmed)}"
+          },
+          "409": {
+            "description": "Already finished or expired"
           }
         }
       }
