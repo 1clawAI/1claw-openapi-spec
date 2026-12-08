@@ -12570,11 +12570,10 @@ paths:
                 token it was exchanged for, and every share link the agent created stop working
                 before the response is written.
 
-                Only for an agent your app provisioned on this connection (`403` otherwise, even
-                when the connection lists it). Refused with `403` when the end user has locked the
-                agent against platform changes, since rotating would hand your app a working key
-                for an agent its owner took back; deactivate it instead. Audited
-                `agent.key_rotated` in the end user's org, with the connection id. plt_ auth only.
+                Only for an agent your app provisioned on this connection and still manages (`403`
+                otherwise, even when the connection lists it). Once the end user has taken the agent
+                over, only they can rotate its key. Audited `agent.key_rotated` in the end user's
+                org, with the connection id. plt_ auth only.
             operationId: rotateConnectionAgentKey
             security:
                 - BearerAuth: []
@@ -12614,9 +12613,9 @@ paths:
                 revokes any Bankr key leases. Off only: switching it back on is the end user's
                 decision. Safe to retry; `changed` is false when the agent was already off.
 
-                Only for an agent your app provisioned on this connection (`403` otherwise). Allowed
-                for an agent the end user has locked, since it gives your app nothing. Audited
-                `agent.deactivated` in the end user's org, with the connection id. plt_ auth only.
+                Only for an agent your app provisioned on this connection and still manages (`403`
+                otherwise). Audited `agent.deactivated` in the end user's org, with the connection
+                id. plt_ auth only.
             operationId: deactivateConnectionAgent
             security:
                 - BearerAuth: []
