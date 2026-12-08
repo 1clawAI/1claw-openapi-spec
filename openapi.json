@@ -23488,6 +23488,42 @@
         }
       }
     },
+    "/v1/runtimes/{runtimeId}/browser/pair": {
+      "post": {
+        "tags": [
+          "Runtimes",
+          "Browser Bridge"
+        ],
+        "summary": "Pair a browser runtime's Browser Bridge device. Signed-in people only, with a strong step-up (X-Auth-Confirm, purpose browser.device.pair).",
+        "description": "For runtimes made from the `browser` template. Records a bridge device for the runtime and keeps no\ncredential: each start issues that device a fresh one, mounted from Secret Manager and deleted on stop.\nPairing again revokes the previous device. Takes effect on the next start. Deleting the runtime revokes\nthe device.\n",
+        "operationId": "pair_runtime_bridge",
+        "parameters": [
+          {
+            "name": "runtimeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{runtime_id, device_id, note}"
+          },
+          "400": {
+            "description": "Not a browser runtime"
+          },
+          "403": {
+            "description": "Not a signed-in person, or the step-up is missing"
+          },
+          "404": {
+            "description": "No such runtime in this organization"
+          }
+        }
+      }
+    },
     "/v1/runtimes/{runtimeId}/stop": {
       "post": {
         "tags": [
