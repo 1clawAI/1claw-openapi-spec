@@ -36,10 +36,6 @@ servers:
       description: Production (canonical)
     - url: https://shroud.1claw.co
       description: Shroud TEE Proxy (Intents API + LLM proxy)
-    - url: https://api.1claw.xyz
-      description: Production (legacy domain; still answers, tokens minted before the move carry this issuer)
-    - url: https://shroud.1claw.xyz
-      description: Shroud TEE Proxy (legacy domain)
     - url: http://localhost:8443
       description: Development
 
@@ -9375,9 +9371,9 @@ paths:
                 Public endpoint returning the TEE attestation proof for Shroud.
                 Returns the GCE Confidential VM identity token and image hash so
                 customers can verify Shroud is running inside a Confidential VM
-                before signing contracts. Served from shroud.1claw.xyz.
+                before signing contracts. Served from shroud.1claw.co.
             servers:
-                - url: https://shroud.1claw.xyz
+                - url: https://shroud.1claw.co
             responses:
                 "200":
                     description: Attestation proof

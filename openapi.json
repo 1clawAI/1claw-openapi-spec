@@ -18,14 +18,6 @@
       "description": "Shroud TEE Proxy (Intents API + LLM proxy)"
     },
     {
-      "url": "https://api.1claw.xyz",
-      "description": "Production (legacy domain; still answers, tokens minted before the move carry this issuer)"
-    },
-    {
-      "url": "https://shroud.1claw.xyz",
-      "description": "Shroud TEE Proxy (legacy domain)"
-    },
-    {
       "url": "http://localhost:8443",
       "description": "Development"
     }
@@ -14311,10 +14303,10 @@
         "summary": "TEE attestation proof (public)",
         "operationId": "getShroudAttestation",
         "security": [],
-        "description": "Public endpoint returning the TEE attestation proof for Shroud.\nReturns the GCE Confidential VM identity token and image hash so\ncustomers can verify Shroud is running inside a Confidential VM\nbefore signing contracts. Served from shroud.1claw.xyz.\n",
+        "description": "Public endpoint returning the TEE attestation proof for Shroud.\nReturns the GCE Confidential VM identity token and image hash so\ncustomers can verify Shroud is running inside a Confidential VM\nbefore signing contracts. Served from shroud.1claw.co.\n",
         "servers": [
           {
-            "url": "https://shroud.1claw.xyz"
+            "url": "https://shroud.1claw.co"
           }
         ],
         "responses": {
