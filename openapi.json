@@ -36345,6 +36345,263 @@
         }
       }
     },
+    "/v1/platform/connections/{connection_id}/browser/access-requests": {
+      "post": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "One passkey approval for a user's Browser Bridge setup: pair a browser runtime, add site logins from existing vault secrets, turn rotation on.",
+        "description": "Any mix of `runtime_id` (one of the connection's browser runtimes), `sites` (the fields of\nPOST /v1/browser/credentials without vault_id, the secret must already exist at secret_path in a\nconnection vault, plus optional `rotation` settings) and `rotations` (`{binding_id, ...rotation settings}`\nfor existing logins). `agent_id` defaults to the runtime's agent or the connection's only agent.\nRotation settings: change_password_url, optional selectors (found by the bridge when left out),\nsuccess (`form_gone`, `selector`, or `url_changes`), password_policy. Validated now and again at\napproval. On approval the agent gets read on each password (write where rotation is on), gated\nlike any policy creation. 15-minute expiry, at most 20 sites, 5 open per connection.\n",
+        "operationId": "create_browser_access_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runtime_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "sites": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "rotations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 280
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "request_id, connection_id, status, user_code, approve_url, interval, expires_in, expires_at"
+          },
+          "400": {
+            "description": "Nothing asked for, an invalid site or rotation, a secret that does not exist yet, or a user with no email"
+          },
+          "404": {
+            "description": "Not this app's connection, runtime or site login"
+          },
+          "429": {
+            "description": "5 open requests already"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/browser/access-requests/{request_id}": {
+      "get": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "The outcome of a browser access request; once approved, `result` names the pairing, created site logins and rotations.",
+        "operationId": "get_browser_access_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "request_id, connection_id, status, result, created_at, expires_at, decided_at"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/v1/browser-access-approvals/{id}": {
+      "get": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "What a user is asked to approve (a plain summary), with the WebAuthn options. Public; the link token is the credential.",
+        "operationId": "get_browser_access_approval",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "status, platform_name, reason, user_code, requester_ip; while pending also summary and webauthn"
+          },
+          "404": {
+            "description": "No such request",
+            "or the wrong token": null
+          }
+        }
+      }
+    },
+    "/v1/browser-access-approvals/{id}/approve": {
+      "post": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "Approve with the user's passkey. Public; the link token and the passkey are the credentials.",
+        "operationId": "approve_browser_access",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  },
+                  "registration": {
+                    "type": "object"
+                  },
+                  "assertion": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: approved, result, enrolled}"
+          },
+          "409": {
+            "description": "No longer pending"
+          }
+        }
+      }
+    },
+    "/v1/browser-access-approvals/{id}/deny": {
+      "post": {
+        "tags": [
+          "Platform",
+          "Browser Bridge"
+        ],
+        "summary": "Deny. Public; the link token alone can deny.",
+        "operationId": "deny_browser_access",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{status: denied}"
+          },
+          "409": {
+            "description": "No longer pending"
+          }
+        }
+      }
+    },
     "/v1/platform/connections/{connection_id}/browser/approver-reset": {
       "post": {
         "tags": [
