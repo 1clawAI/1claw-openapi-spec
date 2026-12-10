@@ -48,6 +48,8 @@ security:
 tags:
     - name: Authentication
       description: Credential exchange, MFA, device auth, token management
+    - name: Scan
+      description: 1Claw Scan (beta) - code scanning of connected GitHub repositories. Closed beta.
     - name: API Keys
       description: Personal API key management
     - name: Vaults
@@ -13853,6 +13855,176 @@ paths:
                     description: Disconnected
                 "404":
                     description: Not found in this org
+    # 1Claw Scan (beta, migration 353). Signed-in people on the beta
+    # allowlist with beta access only; everyone else gets 403.
+    /v1/scan/status:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: Whether 1Claw Scan is available to the caller
+            operationId: getScanStatus
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Available
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    enabled: { type: boolean }
+                                    github_configured: { type: boolean }
+                "403":
+                    description: Not on the beta
+    /v1/scan/github/install:
+        post:
+            tags: [Scan]
+            x-beta: true
+            summary: Start connecting a GitHub org
+            description: Owner or admin, strong step-up (`X-Auth-Confirm`, purpose `scan.github.connect`). Returns the GitHub App install URL with a single-use state.
+            operationId: startScanGithubInstall
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Install URL
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    install_url: { type: string, format: uri }
+                "403":
+                    description: Not on the beta, not an admin, or step-up missing
+    /v1/scan/github/complete:
+        post:
+            tags: [Scan]
+            x-beta: true
+            summary: Finish connecting a GitHub org
+            description: Posts the GitHub redirect's `code`, `installation_id` and `state`. The state must be the caller's and unused, and the code must show the caller's GitHub account can see the installation.
+            operationId: completeScanGithubInstall
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [code, installation_id, state]
+                            properties:
+                                code: { type: string }
+                                installation_id: { type: integer, format: int64 }
+                                state: { type: string }
+            responses:
+                "200":
+                    description: Linked installation
+                "400":
+                    description: Expired or reused state
+                "403":
+                    description: The caller's GitHub account cannot see that installation
+                "409":
+                    description: Already connected to a different organization
+    /v1/scan/github/webhook:
+        post:
+            tags: [Scan]
+            x-beta: true
+            summary: GitHub App webhook
+            description: Called by GitHub. Verified with `X-Hub-Signature-256`; redeliveries are ignored by `X-GitHub-Delivery`.
+            operationId: scanGithubWebhook
+            security: []
+            responses:
+                "200":
+                    description: Accepted
+                "401":
+                    description: Bad signature
+    /v1/scan/installations:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: List connected GitHub orgs
+            operationId: listScanInstallations
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Connected installations
+    /v1/scan/installations/{id}:
+        delete:
+            tags: [Scan]
+            x-beta: true
+            summary: Disconnect a GitHub org
+            description: Owner or admin, strong step-up (purpose `scan.github.disconnect`). Uninstalls the App on GitHub and stops scanning its repos.
+            operationId: deleteScanInstallation
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "204":
+                    description: Disconnected
+                "404":
+                    description: Not found in this org
+    /v1/scan/installations/{id}/sync:
+        post:
+            tags: [Scan]
+            x-beta: true
+            summary: Refresh a connection's repository list from GitHub
+            operationId: syncScanInstallation
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Repository count after sync
+    /v1/scan/repos:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: List repositories with open-finding counts
+            operationId: listScanRepos
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Repositories
+    /v1/scan/repos/{id}:
+        patch:
+            tags: [Scan]
+            x-beta: true
+            summary: Turn scanning on or off for a repository
+            operationId: updateScanRepo
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [enabled]
+                            properties:
+                                enabled: { type: boolean }
+            responses:
+                "200":
+                    description: Updated repository
+    /v1/scan/repos/{id}/runs:
+        post:
+            tags: [Scan]
+            x-beta: true
+            summary: Queue a scan of a repository
+            operationId: queueScanRun
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "202":
+                    description: Queued (or the run already waiting)
 
     /v1/oauth/consents/{app_id}:
         delete:
