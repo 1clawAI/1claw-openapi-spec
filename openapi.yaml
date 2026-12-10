@@ -13658,6 +13658,202 @@ paths:
                                         type: boolean
                                         example: true
 
+    /v1/mcp/oauth/register:
+        post:
+            tags: [OAuth]
+            summary: Register an MCP client (RFC 7591)
+            description: |
+                Dynamic client registration for clients of the hosted MCP server
+                (mcp.1claw.co), such as claude.ai, ChatGPT, Claude Code, Cursor and VS Code.
+                Redirect URIs must be on a known web client host, a loopback address, or a
+                known desktop app scheme. Returns an `mcpc_` client id. Rate-limited per IP.
+            operationId: registerMcpOAuthClient
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [redirect_uris]
+                            properties:
+                                redirect_uris: { type: array, items: { type: string, format: uri }, maxItems: 10 }
+                                client_name: { type: string, maxLength: 100 }
+                                client_uri: { type: string, format: uri }
+                                token_endpoint_auth_method:
+                                    type: string
+                                    enum: [none, client_secret_post, client_secret_basic]
+                                grant_types: { type: array, items: { type: string, enum: [authorization_code, refresh_token] } }
+                                response_types: { type: array, items: { type: string, enum: [code] } }
+                                software_id: { type: string }
+                                software_version: { type: string }
+            responses:
+                "201":
+                    description: Client registered
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    client_id: { type: string, example: mcpc_3kq9TQ2... }
+                                    client_id_issued_at: { type: integer }
+                                    client_name: { type: string }
+                                    redirect_uris: { type: array, items: { type: string } }
+                                    grant_types: { type: array, items: { type: string } }
+                                    response_types: { type: array, items: { type: string } }
+                                    token_endpoint_auth_method: { type: string }
+                                    scope: { type: string, example: mcp }
+                                    client_secret: { type: string, description: Only for confidential clients }
+                                    client_secret_expires_at: { type: integer }
+                "400":
+                    description: invalid_redirect_uri or invalid_client_metadata
+                "429":
+                    description: Too many registrations from this address
+
+    /v1/mcp/oauth/authorize:
+        get:
+            tags: [OAuth]
+            summary: Describe an MCP authorization request
+            description: What the 1claw.co consent page shows for an `mcpc_` client. Signed-in person only.
+            operationId: getMcpOAuthAuthorizeInfo
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: client_id, in: query, required: true, schema: { type: string } }
+                - { name: redirect_uri, in: query, required: true, schema: { type: string } }
+                - { name: response_type, in: query, required: false, schema: { type: string, enum: [code] } }
+                - { name: resource, in: query, required: false, schema: { type: string } }
+            responses:
+                "200":
+                    description: Client and redirect details
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    client_name: { type: string }
+                                    client_uri: { type: string, nullable: true }
+                                    redirect_uri: { type: string }
+                                    redirect_host: { type: string }
+                                    redirect:
+                                        type: object
+                                        properties:
+                                            kind: { type: string, enum: [known, app, loopback] }
+                                            name: { type: string }
+        post:
+            tags: [OAuth]
+            summary: Approve or deny an MCP connection
+            description: |
+                Approving needs the `X-Auth-Confirm` header from a strong step-up with purpose
+                `mcp.oauth.connect`, an `agent_id` in the caller's org and a `vault_id` that agent
+                can reach. PKCE (S256) is required. Returns the client redirect carrying `code`,
+                `state` and `iss`. The tokens later issued are agent JWTs limited to that vault.
+            operationId: decideMcpOAuthAuthorization
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: X-Auth-Confirm, in: header, required: false, schema: { type: string } }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [client_id, redirect_uri, approve]
+                            properties:
+                                client_id: { type: string }
+                                redirect_uri: { type: string }
+                                state: { type: string }
+                                code_challenge: { type: string }
+                                code_challenge_method: { type: string, enum: [S256] }
+                                resource: { type: string }
+                                approve: { type: boolean }
+                                agent_id: { type: string, format: uuid }
+                                vault_id: { type: string, format: uuid }
+            responses:
+                "200":
+                    description: Where to send the browser
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    redirect_url: { type: string }
+                "403":
+                    description: Not a signed-in person, or the step-up is missing
+
+    /v1/mcp/oauth/revoke:
+        post:
+            tags: [OAuth]
+            summary: Revoke an MCP connection's refresh token (RFC 7009)
+            description: Ends the connection the refresh token belongs to. Form or JSON body; client credentials in the body or HTTP Basic.
+            operationId: revokeMcpOAuthToken
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/x-www-form-urlencoded:
+                        schema:
+                            type: object
+                            required: [token, client_id]
+                            properties:
+                                token: { type: string }
+                                client_id: { type: string }
+                                client_secret: { type: string }
+            responses:
+                "200":
+                    description: Revoked, or the token was not known
+                "401":
+                    description: invalid_client
+
+    /v1/mcp/oauth/connections:
+        get:
+            tags: [OAuth]
+            summary: List MCP connections
+            description: Owners and admins see every connection in the org; anyone else their own.
+            operationId: listMcpOAuthConnections
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Live connections
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    connections:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                id: { type: string, format: uuid }
+                                                client_name: { type: string }
+                                                agent_id: { type: string, format: uuid }
+                                                agent_name: { type: string, nullable: true }
+                                                vault_id: { type: string, format: uuid }
+                                                vault_name: { type: string, nullable: true }
+                                                user_email: { type: string, nullable: true }
+                                                created_at: { type: string, format: date-time }
+                                                last_used_at: { type: string, format: date-time, nullable: true }
+                                                expires_at: { type: string, format: date-time }
+
+    /v1/mcp/oauth/connections/{id}:
+        delete:
+            tags: [OAuth]
+            summary: Disconnect an MCP connection
+            description: The person who approved it, or an owner or admin. Revokes its refresh token and live access tokens.
+            operationId: revokeMcpOAuthConnection
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "204":
+                    description: Disconnected
+                "404":
+                    description: Not found in this org
+
     /v1/oauth/consents/{app_id}:
         delete:
             tags: [OAuth]
