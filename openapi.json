@@ -21693,6 +21693,313 @@
         }
       }
     },
+    "/v1/scan/runs": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "List scan runs",
+        "operationId": "listScanRuns",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "repo_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Runs, newest first"
+          }
+        }
+      }
+    },
+    "/v1/scan/findings": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "List findings",
+        "description": "Sorted by severity. `review=needs_review` is the default view (no person's verdict yet).",
+        "operationId": "listScanFindings",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "repo_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "fixed"
+              ]
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "info"
+              ]
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "review",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "needs_review",
+                "real",
+                "false_positive",
+                "accepted"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Findings and the total matching"
+          }
+        }
+      }
+    },
+    "/v1/scan/findings/{id}": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Get a finding",
+        "operationId": "getScanFinding",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The finding"
+          },
+          "404": {
+            "description": "Not found in this org"
+          }
+        }
+      }
+    },
+    "/v1/scan/findings/{id}/verdict": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Record a person's verdict on a finding",
+        "description": "`false_positive` and `accepted` need a reason and a strong step-up (purpose `scan.finding.triage`); `real` does not; `null` clears.",
+        "operationId": "setScanFindingVerdict",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "verdict": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "real",
+                      "false_positive",
+                      "accepted"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated finding"
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/runs/{id}/claim": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Scanner job claims a run (internal)",
+        "description": "Called by the scanner job with its Google identity token (audience `https://api.1claw.co/v1/scan`). Single use; returns a one-hour read-only GitHub token for the run's repository.",
+        "operationId": "claimScanRun",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Claimed"
+          },
+          "409": {
+            "description": "Not waiting to be claimed"
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/runs/{id}/results": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Scanner job posts results (internal)",
+        "operationId": "postScanRunResults",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored; counts returned"
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/runs/{id}/fail": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Scanner job reports a failed run (internal)",
+        "operationId": "failScanRun",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          }
+        }
+      }
+    },
     "/v1/oauth/consents/{app_id}": {
       "delete": {
         "tags": [
