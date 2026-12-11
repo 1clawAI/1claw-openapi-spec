@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.95"
+    version: "0.61.96"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -13937,6 +13937,13 @@ paths:
                                                 minimum: 0
                                                 maximum: 500
                                                 description: Most Claude requests in one scan. Default 200.
+                                            secrets:
+                                                type: boolean
+                                                description: |
+                                                    Let Claude advise on possible secrets. Default false. When true, the scanner
+                                                    removes the matched value, and anything else that looks like a credential,
+                                                    from the lines it sends; a key block is never sent. A person's verdict is
+                                                    still what closes a secret finding.
                                     triage_models:
                                         type: array
                                         items: { type: string }
@@ -13990,6 +13997,13 @@ paths:
                                             minimum: 0
                                             maximum: 500
                                             description: Most Claude requests in one scan. Default 200.
+                                        secrets:
+                                            type: boolean
+                                            description: |
+                                                Let Claude advise on possible secrets. Default false. When true, the scanner
+                                                removes the matched value, and anything else that looks like a credential,
+                                                from the lines it sends; a key block is never sent. A person's verdict is
+                                                still what closes a secret finding.
             responses:
                 "200":
                     description: The settings after the change
