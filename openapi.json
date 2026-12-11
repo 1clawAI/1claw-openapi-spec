@@ -21407,6 +21407,20 @@
             "BearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "private"
+              ]
+            },
+            "description": "private = the TEE App (repos scanned only in Confidential Space)"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Install URL",
@@ -21911,6 +21925,118 @@
         "responses": {
           "200": {
             "description": "Updated finding"
+          }
+        }
+      }
+    },
+    "/v1/scan/github/webhook-private": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Private GitHub App webhook",
+        "description": "Called by GitHub for the \"1Claw Scan Private\" App (TEE scans). Verified with that App's secret.",
+        "operationId": "scanGithubWebhookPrivate",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Accepted"
+          },
+          "401": {
+            "description": "Bad signature"
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/tee/runs/{id}/claim": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Confidential Space scanner claims a private run (internal)",
+        "description": "Authenticated by a Google Confidential Space attestation token (audience `https://api.1claw.co/v1/scan`) carrying the run's one-time nonce. Returns the Private App key only as KMS ciphertext.",
+        "operationId": "claimScanRunTee",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Claimed"
+          },
+          "401": {
+            "description": "Attestation missing or invalid"
+          },
+          "403": {
+            "description": "Attestation does not meet policy"
+          },
+          "409": {
+            "description": "Not waiting to be claimed"
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/tee/runs/{id}/results": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Confidential Space scanner posts private results (internal)",
+        "description": "Snippets are always dropped; Claude verdicts kept only if the repository opted in.",
+        "operationId": "postScanRunResultsTee",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored"
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/tee/runs/{id}/fail": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Confidential Space scanner reports a failed private run (internal)",
+        "operationId": "failScanRunTee",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recorded"
           }
         }
       }
