@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.92",
+    "version": "0.61.93",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -21868,6 +21868,38 @@
             }
           },
           {
+            "name": "rule_id",
+            "in": "query",
+            "description": "Only this rule",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ai",
+            "in": "query",
+            "description": "Claude's verdict; `none` for findings Claude has not reviewed",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "real",
+                "false_positive",
+                "accepted",
+                "unsure",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text to find in the file path, message or rule id",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -21888,6 +21920,383 @@
         "responses": {
           "200": {
             "description": "Findings and the total matching"
+          }
+        }
+      }
+    },
+    "/v1/scan/findings/groups": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Count findings by rule",
+        "description": "The same filters as the list. Each group is one rule at one severity, with how many findings, repositories and files it covers and how Claude judged them. Most severe and most numerous first.",
+        "operationId": "listScanFindingGroups",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "repo_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "fixed"
+              ]
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "info"
+              ]
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "review",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "needs_review",
+                "real",
+                "false_positive",
+                "accepted"
+              ]
+            }
+          },
+          {
+            "name": "rule_id",
+            "in": "query",
+            "description": "Only this rule",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ai",
+            "in": "query",
+            "description": "Claude's verdict; `none` for findings Claude has not reviewed",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "real",
+                "false_positive",
+                "accepted",
+                "unsure",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text to find in the file path, message or rule id",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Groups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tool": {
+                            "type": "string"
+                          },
+                          "rule_id": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "repos": {
+                            "type": "integer"
+                          },
+                          "files": {
+                            "type": "integer"
+                          },
+                          "ai_real": {
+                            "type": "integer"
+                          },
+                          "ai_false_positive": {
+                            "type": "integer"
+                          },
+                          "ai_accepted": {
+                            "type": "integer"
+                          },
+                          "ai_unsure": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scan/upgrades": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "List dependency upgrades",
+        "description": "Open dependency findings grouped by package and lockfile, with the smallest version that fixes every advisory against the installed one. Findings a person dismissed are left out.",
+        "operationId": "listScanUpgrades",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "repo_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upgrades, most severe first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "upgrades": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "repo_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "repo_full_name": {
+                            "type": "string"
+                          },
+                          "file_path": {
+                            "type": "string"
+                          },
+                          "package": {
+                            "type": "string"
+                          },
+                          "installed_version": {
+                            "type": "string"
+                          },
+                          "upgrade_to": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Null when no fixed version is published"
+                          },
+                          "findings": {
+                            "type": "integer"
+                          },
+                          "critical": {
+                            "type": "integer"
+                          },
+                          "high": {
+                            "type": "integer"
+                          },
+                          "no_fix": {
+                            "type": "integer",
+                            "description": "Findings that stay open after the upgrade"
+                          },
+                          "severity": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scan/findings/verdicts": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Record one verdict on many findings",
+        "description": "Give `ids` (at most 500) or a `filter` that names a `rule_id`; a filter touches at most 5000 findings. The rules of a single verdict apply: `false_positive` and `accepted` need a reason and a strong step-up (purpose `scan.finding.triage`); `null` clears.",
+        "operationId": "setScanFindingVerdicts",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "verdict": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "real",
+                      "false_positive",
+                      "accepted"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "ids": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "filter": {
+                    "type": "object",
+                    "properties": {
+                      "rule_id": {
+                        "type": "string"
+                      },
+                      "repo_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "tool": {
+                        "type": "string"
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "critical",
+                          "high",
+                          "medium",
+                          "low",
+                          "info"
+                        ]
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "fixed"
+                        ]
+                      },
+                      "review": {
+                        "type": "string",
+                        "enum": [
+                          "needs_review",
+                          "real",
+                          "false_positive",
+                          "accepted"
+                        ]
+                      },
+                      "ai": {
+                        "type": "string",
+                        "enum": [
+                          "real",
+                          "false_positive",
+                          "accepted",
+                          "unsure",
+                          "none"
+                        ]
+                      },
+                      "q": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many findings changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "updated": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No ids and no rule_id, or a dismissal without a reason"
           }
         }
       }
