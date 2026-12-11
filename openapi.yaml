@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.91"
+    version: "0.61.92"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -14028,11 +14028,20 @@ paths:
                                     description: Whether the repository is scanned at all.
                                 schedule:
                                     type: string
-                                    enum: [daily, weekly, manual]
-                                    description: When it is scanned on its own. `manual` means never; only on request and, if `scan_on_push` is on, on pushes. Default `daily`.
+                                    enum: [on_demand, on_push, daily, weekly, monthly, custom]
+                                    description: |
+                                        When it is scanned on its own. Default `on_demand`.
+                                        `on_demand` only when asked; `on_push` on each push to the default branch;
+                                        `daily`, `weekly`, `monthly` on a timer (not on push);
+                                        `custom` every `schedule_every_days` days, and on push too if `scan_on_push`.
+                                schedule_every_days:
+                                    type: integer
+                                    minimum: 1
+                                    maximum: 90
+                                    description: For `custom`. Required when switching to `custom` unless already set.
                                 scan_on_push:
                                     type: boolean
-                                    description: Whether a push to the default branch queues a scan. Default true.
+                                    description: For `custom`. Also scan on each push to the default branch. Default false.
                                 private_triage:
                                     type: boolean
                                     description: Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false.

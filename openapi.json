@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.91",
+    "version": "0.61.92",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -21694,15 +21694,24 @@
                   "schedule": {
                     "type": "string",
                     "enum": [
+                      "on_demand",
+                      "on_push",
                       "daily",
                       "weekly",
-                      "manual"
+                      "monthly",
+                      "custom"
                     ],
-                    "description": "When it is scanned on its own. `manual` means never; only on request and, if `scan_on_push` is on, on pushes. Default `daily`."
+                    "description": "When it is scanned on its own. Default `on_demand`.\n`on_demand` only when asked; `on_push` on each push to the default branch;\n`daily`, `weekly`, `monthly` on a timer (not on push);\n`custom` every `schedule_every_days` days, and on push too if `scan_on_push`.\n"
+                  },
+                  "schedule_every_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90,
+                    "description": "For `custom`. Required when switching to `custom` unless already set."
                   },
                   "scan_on_push": {
                     "type": "boolean",
-                    "description": "Whether a push to the default branch queues a scan. Default true."
+                    "description": "For `custom`. Also scan on each push to the default branch. Default false."
                   },
                   "private_triage": {
                     "type": "boolean",
