@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.90"
+    version: "0.61.91"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -14008,7 +14008,8 @@ paths:
         patch:
             tags: [Scan]
             x-beta: true
-            summary: Turn scanning on or off for a repository
+            summary: Change a repository's scan settings
+            description: Send at least one field. Fields left out are unchanged.
             operationId: updateScanRepo
             security:
                 - BearerAuth: []
@@ -14020,9 +14021,21 @@ paths:
                     application/json:
                         schema:
                             type: object
-                            required: [enabled]
+                            minProperties: 1
                             properties:
-                                enabled: { type: boolean }
+                                enabled:
+                                    type: boolean
+                                    description: Whether the repository is scanned at all.
+                                schedule:
+                                    type: string
+                                    enum: [daily, weekly, manual]
+                                    description: When it is scanned on its own. `manual` means never; only on request and, if `scan_on_push` is on, on pushes. Default `daily`.
+                                scan_on_push:
+                                    type: boolean
+                                    description: Whether a push to the default branch queues a scan. Default true.
+                                private_triage:
+                                    type: boolean
+                                    description: Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false.
             responses:
                 "200":
                     description: Updated repository

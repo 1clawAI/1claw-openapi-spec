@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.90",
+    "version": "0.61.91",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -21660,7 +21660,8 @@
           "Scan"
         ],
         "x-beta": true,
-        "summary": "Turn scanning on or off for a repository",
+        "summary": "Change a repository's scan settings",
+        "description": "Send at least one field. Fields left out are unchanged.",
         "operationId": "updateScanRepo",
         "security": [
           {
@@ -21684,12 +21685,28 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "enabled"
-                ],
+                "minProperties": 1,
                 "properties": {
                   "enabled": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Whether the repository is scanned at all."
+                  },
+                  "schedule": {
+                    "type": "string",
+                    "enum": [
+                      "daily",
+                      "weekly",
+                      "manual"
+                    ],
+                    "description": "When it is scanned on its own. `manual` means never; only on request and, if `scan_on_push` is on, on pushes. Default `daily`."
+                  },
+                  "scan_on_push": {
+                    "type": "boolean",
+                    "description": "Whether a push to the default branch queues a scan. Default true."
+                  },
+                  "private_triage": {
+                    "type": "boolean",
+                    "description": "Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false."
                   }
                 }
               }
