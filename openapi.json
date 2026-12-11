@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.94",
+    "version": "0.61.95",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -21416,6 +21416,175 @@
           },
           "403": {
             "description": "Not on the beta"
+          }
+        }
+      }
+    },
+    "/v1/scan/settings": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Scan settings",
+        "description": "How Claude's review of findings is spent for the organization. Unset values take their defaults.",
+        "operationId": "getScanSettings",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "triage": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "Review findings with Claude at all. Default true."
+                        },
+                        "model": {
+                          "type": "string",
+                          "enum": [
+                            "claude-opus-5-5",
+                            "claude-sonnet-5-5",
+                            "claude-haiku-5-5"
+                          ],
+                          "description": "Default `claude-opus-5-5`."
+                        },
+                        "dependencies": {
+                          "type": "string",
+                          "enum": [
+                            "skip_fixable",
+                            "all",
+                            "none"
+                          ],
+                          "description": "Which dependency findings are reviewed. `skip_fixable` (default) leaves out\nthose with a fixed version, since the answer is to upgrade.\n"
+                        },
+                        "group_by_rule": {
+                          "type": "boolean",
+                          "description": "Review a rule that fires four or more times in a repository once, and apply\nthe verdict to each hit when the samples agree. Critical and high findings\nare always reviewed one at a time. Default true.\n"
+                        },
+                        "reask_unsure": {
+                          "type": "string",
+                          "enum": [
+                            "once",
+                            "always",
+                            "never"
+                          ],
+                          "description": "How often a finding Claude was unsure about is asked again. Default `once`."
+                        },
+                        "max_per_run": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 500,
+                          "description": "Most Claude requests in one scan. Default 200."
+                        }
+                      }
+                    },
+                    "triage_models": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The choices `triage.model` accepts."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Change Scan settings",
+        "description": "Owner or admin only, and not through a connected MCP client. Send only the settings to change.\nEach scan reports what it spent in its `counts.triage` (requests, tokens, estimated cost).\n",
+        "operationId": "updateScanSettings",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "triage"
+                ],
+                "properties": {
+                  "triage": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Review findings with Claude at all. Default true."
+                      },
+                      "model": {
+                        "type": "string",
+                        "enum": [
+                          "claude-opus-5-5",
+                          "claude-sonnet-5-5",
+                          "claude-haiku-5-5"
+                        ],
+                        "description": "Default `claude-opus-5-5`."
+                      },
+                      "dependencies": {
+                        "type": "string",
+                        "enum": [
+                          "skip_fixable",
+                          "all",
+                          "none"
+                        ],
+                        "description": "Which dependency findings are reviewed. `skip_fixable` (default) leaves out\nthose with a fixed version, since the answer is to upgrade.\n"
+                      },
+                      "group_by_rule": {
+                        "type": "boolean",
+                        "description": "Review a rule that fires four or more times in a repository once, and apply\nthe verdict to each hit when the samples agree. Critical and high findings\nare always reviewed one at a time. Default true.\n"
+                      },
+                      "reask_unsure": {
+                        "type": "string",
+                        "enum": [
+                          "once",
+                          "always",
+                          "never"
+                        ],
+                        "description": "How often a finding Claude was unsure about is asked again. Default `once`."
+                      },
+                      "max_per_run": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 500,
+                        "description": "Most Claude requests in one scan. Default 200."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change"
+          },
+          "400": {
+            "description": "An unknown setting or a value outside its choices"
+          },
+          "403": {
+            "description": "Not an owner or admin"
           }
         }
       }
