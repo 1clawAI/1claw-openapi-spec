@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.89"
+    version: "0.61.90"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -658,6 +658,18 @@ paths:
                                         type: string
                                     authenticator_selection:
                                         type: object
+                                        description: WebAuthn authenticatorSelection. authenticator_attachment is omitted, so the browser offers built-in authenticators, security keys and phones alike.
+                                        properties:
+                                            authenticator_attachment:
+                                                type: string
+                                                enum: [platform, cross-platform]
+                                                description: Not sent today. When present, restricts which kind of authenticator can register.
+                                            resident_key:
+                                                type: string
+                                                enum: [discouraged, preferred, required]
+                                            user_verification:
+                                                type: string
+                                                enum: [discouraged, preferred, required]
 
     /v1/auth/passkeys/register/complete:
         post:
@@ -32874,6 +32886,15 @@ components:
                     type: string
                 authenticator_selection:
                     type: object
+                    description: WebAuthn authenticatorSelection. authenticator_attachment is omitted, so any authenticator can register.
+                    properties:
+                        authenticator_attachment:
+                            type: string
+                            enum: [platform, cross-platform]
+                        resident_key:
+                            type: string
+                        user_verification:
+                            type: string
                 pub_key_cred_params:
                     type: array
                     items:
