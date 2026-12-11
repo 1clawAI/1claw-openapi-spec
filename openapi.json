@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.93",
+    "version": "0.61.94",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -21535,7 +21535,7 @@
         ],
         "x-beta": true,
         "summary": "GitHub App webhook",
-        "description": "Called by GitHub. Verified with `X-Hub-Signature-256`; redeliveries are ignored by `X-GitHub-Delivery`.",
+        "description": "Called by GitHub. Verified with `X-Hub-Signature-256`; redeliveries are ignored by `X-GitHub-Delivery`.\nHandles installation changes, pushes to the default branch, and pull requests (for repositories\nwith `pr_checks` on).\n",
         "operationId": "scanGithubWebhook",
         "security": [],
         "responses": {
@@ -21713,6 +21713,10 @@
                     "type": "boolean",
                     "description": "For `custom`. Also scan on each push to the default branch. Default false."
                   },
+                  "pr_checks": {
+                    "type": "boolean",
+                    "description": "Standard repositories only. Scans each pull request into the default branch and\ncomments on the pull request with the findings it introduces; findings already\nopen on the default branch are not repeated. Needs one finished scan of the\nrepository to compare against. A merged pull request queues a scan of the\ndefault branch. Default false.\n"
+                  },
                   "private_triage": {
                     "type": "boolean",
                     "description": "Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false."
@@ -21794,7 +21798,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Runs, newest first"
+            "description": "Runs, newest first. A pull request run has `trigger: pull_request`, `pr_number`, and\n`pr_findings` (the findings the pull request introduces); its `counts.new` is that number\nand it changes nothing in the repository's findings.\n"
           }
         }
       }

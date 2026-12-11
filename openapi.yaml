@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.93"
+    version: "0.61.94"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -13945,7 +13945,10 @@ paths:
             tags: [Scan]
             x-beta: true
             summary: GitHub App webhook
-            description: Called by GitHub. Verified with `X-Hub-Signature-256`; redeliveries are ignored by `X-GitHub-Delivery`.
+            description: |
+                Called by GitHub. Verified with `X-Hub-Signature-256`; redeliveries are ignored by `X-GitHub-Delivery`.
+                Handles installation changes, pushes to the default branch, and pull requests (for repositories
+                with `pr_checks` on).
             operationId: scanGithubWebhook
             security: []
             responses:
@@ -14042,6 +14045,14 @@ paths:
                                 scan_on_push:
                                     type: boolean
                                     description: For `custom`. Also scan on each push to the default branch. Default false.
+                                pr_checks:
+                                    type: boolean
+                                    description: |
+                                        Standard repositories only. Scans each pull request into the default branch and
+                                        comments on the pull request with the findings it introduces; findings already
+                                        open on the default branch are not repeated. Needs one finished scan of the
+                                        repository to compare against. A merged pull request queues a scan of the
+                                        default branch. Default false.
                                 private_triage:
                                     type: boolean
                                     description: Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false.
@@ -14074,7 +14085,10 @@ paths:
                 - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
             responses:
                 "200":
-                    description: Runs, newest first
+                    description: |
+                        Runs, newest first. A pull request run has `trigger: pull_request`, `pr_number`, and
+                        `pr_findings` (the findings the pull request introduces); its `counts.new` is that number
+                        and it changes nothing in the repository's findings.
     /v1/scan/findings:
         get:
             tags: [Scan]
