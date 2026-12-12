@@ -22360,6 +22360,125 @@
         }
       }
     },
+    "/v1/scan/packages": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "List vulnerable packages across repositories",
+        "description": "Open dependency findings grouped by package across every repository, with the repositories that have it and the smallest version that clears all of them. Dismissed findings are left out.",
+        "operationId": "listScanPackages",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Packages, most severe first, then by how many repositories have them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "packages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "package": {
+                            "type": "string"
+                          },
+                          "repos": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "repo_count": {
+                            "type": "integer"
+                          },
+                          "installed_versions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "upgrade_to": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The smallest version that clears every advisory with a fix"
+                          },
+                          "findings": {
+                            "type": "integer"
+                          },
+                          "critical": {
+                            "type": "integer"
+                          },
+                          "high": {
+                            "type": "integer"
+                          },
+                          "no_fix": {
+                            "type": "integer",
+                            "description": "Findings that stay open after the upgrade"
+                          },
+                          "severity": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scan/repos/{id}/sarif": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Export a repository's open findings as SARIF",
+        "description": "SARIF 2.1.0 for GitHub code scanning or any tool that imports it. Dismissed findings are left out, snippets are never included, and each result carries the fingerprint Scan keys verdicts on. At most 5000 findings.",
+        "operationId": "exportScanSarif",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A SARIF log",
+            "content": {
+              "application/sarif+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such repository"
+          }
+        }
+      }
+    },
     "/v1/scan/findings/verdicts": {
       "post": {
         "tags": [
