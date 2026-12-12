@@ -14417,6 +14417,47 @@ paths:
                     description: No ids and no rule_id, a dismissal without a reason, or remember without a rule_id and repo_id
                 "403":
                     description: remember sent by an MCP client
+    /v1/scan/trends:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: How the backlog is moving
+            description: Findings opened and fixed in the last 7 and 30 days, the median time to fix a critical or high finding, and how many have been open more than 30 days, with eight weekly totals. Info findings are not counted.
+            operationId: getScanTrends
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: repo_id
+                  in: query
+                  required: false
+                  schema: { type: string, format: uuid }
+            responses:
+                "200":
+                    description: Totals and weekly counts
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    totals:
+                                        type: object
+                                        properties:
+                                            opened_7d: { type: integer }
+                                            fixed_7d: { type: integer }
+                                            opened_30d: { type: integer }
+                                            fixed_30d: { type: integer }
+                                            median_days_to_fix_high: { type: number, description: "Critical and high findings fixed in the last 90 days; absent when there are none" }
+                                            open_high: { type: integer }
+                                            open_high_over_30d: { type: integer }
+                                            oldest_open_high_days: { type: number }
+                                    weeks:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                week: { type: string, format: date, description: The Monday the week starts on (UTC) }
+                                                opened: { type: integer }
+                                                fixed: { type: integer }
     /v1/scan/dismissal-rules:
         get:
             tags: [Scan]
