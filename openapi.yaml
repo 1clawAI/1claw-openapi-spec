@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.97"
+    version: "0.61.99"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -14400,6 +14400,9 @@ paths:
                                         review: { type: string, enum: [needs_review, real, false_positive, accepted] }
                                         ai: { type: string, enum: [real, false_positive, accepted, unsure, none] }
                                         q: { type: string }
+                                remember:
+                                    type: boolean
+                                    description: "Also dismiss new findings of this rule in this repository from now on. Needs a dismissing verdict and a filter naming `rule_id` and `repo_id`. Never applied to secrets or to critical or high findings. Refused for MCP clients."
             responses:
                 "200":
                     description: How many findings changed
@@ -14409,8 +14412,63 @@ paths:
                                 type: object
                                 properties:
                                     updated: { type: integer }
+                                    remembered: { type: boolean }
                 "400":
-                    description: No ids and no rule_id, or a dismissal without a reason
+                    description: No ids and no rule_id, a dismissal without a reason, or remember without a rule_id and repo_id
+                "403":
+                    description: remember sent by an MCP client
+    /v1/scan/dismissal-rules:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: List remembered dismissals
+            description: The dismissals this organization asked Scan to apply to new findings, each for one rule in one repository.
+            operationId: listScanDismissalRules
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Remembered dismissals
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    rules:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                id: { type: string, format: uuid }
+                                                repo_id: { type: string, format: uuid }
+                                                repo_full_name: { type: string }
+                                                tool: { type: string }
+                                                rule_id: { type: string }
+                                                verdict: { type: string, enum: [false_positive, accepted] }
+                                                reason: { type: string }
+                                                created_by: { type: string, format: uuid }
+                                                created_at: { type: string, format: date-time }
+                                                applied_count: { type: integer }
+                                                last_applied_at: { type: string, format: date-time }
+    /v1/scan/dismissal-rules/{id}:
+        delete:
+            tags: [Scan]
+            x-beta: true
+            summary: Stop a remembered dismissal
+            description: Findings it already dismissed stay dismissed; new findings of the rule are shown again.
+            operationId: deleteScanDismissalRule
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                "204":
+                    description: Removed
+                "404":
+                    description: No such remembered dismissal
     /v1/scan/findings/{id}:
         get:
             tags: [Scan]
