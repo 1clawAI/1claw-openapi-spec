@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1Claw API",
-    "version": "0.61.96",
+    "version": "0.61.97",
     "description": "Secure secret management for AI agents. Provides vaults, secrets,\npolicy-based access control, agent identity, Intents API,\nsharing, billing, and audit logging. Automations (workflow_spec,\nwebhook tokens, event triggers, Assist), cloud runtimes with\ninteractive shell sessions, agent memory, and discovery.\n\n## Domains\n\n`api.1claw.co` is canonical: it is the OIDC issuer, the `aud` the API\nmints, and the first entry in `servers` — a generated client takes its\nbase URL from there, and the previous ordering pointed every SDK at the\ndomain the issuer had already left. `api.1claw.xyz` still answers and is\nstill accepted on token validation, because tokens minted before the\nmove carry it; it is never minted now.\n\nOne deliberate exception: the Shroud attestation identity token is\nrequested from GCP with `audience: https://api.1claw.xyz`, so\n`/v1/shroud/attestation` reports that as its `expected_audience`. That\nis accurate rather than stale — the audience is a verification contract\nwith anyone already checking the token, and moving it is a breaking\nchange for them, not a rename.\n\nAll endpoints require JWT Bearer authentication unless marked with\n`security: []`.\n",
     "contact": {
       "email": "ops@1claw.co"
@@ -614,7 +614,7 @@
           "Authentication"
         ],
         "summary": "Request password reset email",
-        "description": "Always returns the same message whether or not the email exists (no account enumeration).\nOnly password-based accounts receive mail.\n",
+        "description": "Always returns the same message whether or not the email exists (no account enumeration).\nPassword accounts get a reset link. An account an app created for someone (no password yet)\ngets a link to set its first password: following it proves the mailbox, sets the password and\nmarks the email verified. Accounts that sign in with Google or SSO get a reminder, not a link.\n",
         "operationId": "forgotPassword",
         "security": [],
         "requestBody": {
@@ -744,7 +744,7 @@
           "Authentication"
         ],
         "summary": "Set initial password for platform users",
-        "description": "Only allowed when the user has no password set (platform_oidc users after claiming).",
+        "description": "Only allowed when the user has no password set. Refused (403) for a claim session and for a\nplatform acting through delegation: an app can hold those, so neither may choose the account's\npassword. Such a user sets a first password from the link `POST /v1/auth/forgot-password` emails.\n",
         "operationId": "setPassword",
         "requestBody": {
           "required": true,
@@ -21655,7 +21655,7 @@
         ],
         "x-beta": true,
         "summary": "Finish connecting a GitHub org",
-        "description": "Posts the GitHub redirect's `code`, `installation_id` and `state`. The state must be the caller's and unused, and the code must show the caller's GitHub account can see the installation.",
+        "description": "Posts the GitHub redirect's `code`, `installation_id` and `state`. The state must be the caller's and unused. The code must show that the caller's GitHub account can see the installation and may connect it, which means an owner of the organization it is installed on, or the personal account itself. Seeing a repository as a member or outside collaborator is not enough.",
         "operationId": "completeScanGithubInstall",
         "security": [
           {
@@ -21697,7 +21697,7 @@
             "description": "Expired or reused state"
           },
           "403": {
-            "description": "The caller's GitHub account cannot see that installation"
+            "description": "The caller's GitHub account cannot see that installation, or is not an owner of the account it is installed on"
           },
           "409": {
             "description": "Already connected to a different organization"
@@ -37923,7 +37923,10 @@
             "description": "Missing or invalid passkey data"
           },
           "403": {
-            "description": "A passkey challenge issued for something else"
+            "description": "A passkey challenge issued for something else, or the user's own account requires their 1Claw passkey for every vault read (they open the secret in 1Claw instead)"
+          },
+          "404": {
+            "description": "The secret is no longer available"
           },
           "409": {
             "description": "No longer pending (already revealed, denied or expired)"
@@ -38376,7 +38379,7 @@
         ],
         "responses": {
           "200": {
-            "description": "status, platform_name, reason, user_code, requester_ip; while pending also summary and webauthn"
+            "description": "status, platform_name, reason, user_code, requester_ip; while pending also summary and webauthn. The summary names everything the approval acts on: the agent that gets the access, and per site every host the password may be typed on (hosts, sso_hosts), login_url, secret_path, totp_secret_path, change_password_url, and agent_can_read (whether that agent can already read the password outright)."
           },
           "404": {
             "description": "No such request",
@@ -38433,10 +38436,16 @@
         },
         "responses": {
           "200": {
-            "description": "{status: approved, result, enrolled}"
+            "description": "{status: approved, result, enrolled}. The agent is granted `use` on each password: 1Claw types it into the approved site, and the agent cannot fetch it."
+          },
+          "400": {
+            "description": "A site's secret is a key (private key, SSH key and similar), which is never typed into a page"
           },
           "409": {
             "description": "No longer pending"
+          },
+          "5XX": {
+            "description": "Applying the approval failed part of the way. The request records `result.partial: true` with what was applied, and the user is emailed."
           }
         }
       }
