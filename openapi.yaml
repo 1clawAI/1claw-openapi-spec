@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.99"
+    version: "0.61.100"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -23510,7 +23510,26 @@ paths:
             operationId: list_platform_runtimes
             responses:
                 '200':
-                    description: Success
+                    description: Each runtime with the connection and template it belongs to
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    runtimes:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                id: { type: string, format: uuid }
+                                                agent_id: { type: string, format: uuid }
+                                                name: { type: string }
+                                                preset: { type: string }
+                                                status: { type: string }
+                                                template: { type: string, description: "The runtime template, such as browser; absent for a custom image" }
+                                                connection_id: { type: string, format: uuid, description: The platform connection the runtime's agent belongs to }
+                                                image_updated_at: { type: string, format: date-time, description: "When the running image last changed. A runtime keeps its image until it is restarted" }
+                                                created_at: { type: string, format: date-time }
                 '401':
                     description: Unauthenticated
                 '403':
