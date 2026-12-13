@@ -14564,6 +14564,194 @@ paths:
                     description: Removed
                 "404":
                     description: No such remembered dismissal
+    /v1/scan/links:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: List repository links
+            description: Which agents and runtimes each Scan repository is tied to.
+            operationId: listScanLinks
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: repo_id
+                  in: query
+                  schema: { type: string, format: uuid }
+            responses:
+                "200":
+                    description: Links
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    links:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                id: { type: string, format: uuid }
+                                                repo_id: { type: string, format: uuid }
+                                                repo_full_name: { type: string }
+                                                agent_id: { type: [string, "null"], format: uuid, description: "The linked agent, or for a runtime link the runtime's agent." }
+                                                agent_name: { type: [string, "null"] }
+                                                runtime_id: { type: [string, "null"], format: uuid }
+                                                runtime_name: { type: [string, "null"] }
+                                                created_by: { type: string, format: uuid }
+                                                created_at: { type: string, format: date-time }
+        post:
+            tags: [Scan]
+            x-beta: true
+            summary: Link a repository to an agent or a runtime
+            description: "Owner or admin, strong step-up (`X-Auth-Confirm`, purpose `scan.repo.link`). Give exactly one of `agent_id` and `runtime_id`. The linked agent (or the agent the linked runtime runs as) can then read the repository's open findings through `/v1/scan/linked/*`; it cannot change them. Linking the same pair again returns the existing link."
+            operationId: createScanLink
+            security:
+                - BearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [repo_id]
+                            properties:
+                                repo_id: { type: string, format: uuid }
+                                agent_id: { type: string, format: uuid }
+                                runtime_id: { type: string, format: uuid }
+            responses:
+                "201":
+                    description: The link
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    id: { type: string, format: uuid }
+                                    repo_id: { type: string, format: uuid }
+                                    repo_full_name: { type: string }
+                                    agent_id: { type: [string, "null"], format: uuid, description: "The linked agent, or for a runtime link the runtime's agent." }
+                                    agent_name: { type: [string, "null"] }
+                                    runtime_id: { type: [string, "null"], format: uuid }
+                                    runtime_name: { type: [string, "null"] }
+                                    created_by: { type: string, format: uuid }
+                                    created_at: { type: string, format: date-time }
+                "400":
+                    description: Neither or both of agent_id and runtime_id were given
+                "403":
+                    description: Not an owner or admin, or the step-up is missing
+                "404":
+                    description: No such repository, agent or runtime in this organization
+    /v1/scan/links/{id}:
+        delete:
+            tags: [Scan]
+            x-beta: true
+            summary: Remove a repository link
+            description: Owner or admin. Takes access away, so it needs no step-up.
+            operationId: deleteScanLink
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                "204":
+                    description: Removed
+                "404":
+                    description: No such link
+    /v1/scan/linked/repos:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: (Agent) Repositories linked to the calling agent
+            description: For an agent token only. The Scan repositories a person linked to this agent or to a runtime that runs as it, with what is open in each. An agent with no link gets an empty list.
+            operationId: listAgentLinkedScanRepos
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Linked repositories
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    repos:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                repo_id: { type: string, format: uuid }
+                                                full_name: { type: string }
+                                                default_branch: { type: string }
+                                                open_critical: { type: integer }
+                                                open_high: { type: integer }
+                                                open_medium: { type: integer }
+                                                open_low: { type: integer }
+                                                last_scanned_at: { type: [string, "null"], format: date-time }
+                "403":
+                    description: The caller is not an agent
+    /v1/scan/linked/findings:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: (Agent) Open findings in the calling agent's linked repositories
+            description: For an agent token only. Read only, most severe first. Findings a person dismissed are left out, and secret values are never included. A `repo_id` that is not linked to the agent matches nothing.
+            operationId: listAgentLinkedScanFindings
+            security:
+                - BearerAuth: []
+            parameters:
+                - name: repo_id
+                  in: query
+                  schema: { type: string, format: uuid }
+                - name: severity
+                  in: query
+                  schema: { type: string, enum: [critical, high, medium, low] }
+                - name: limit
+                  in: query
+                  schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+                - name: offset
+                  in: query
+                  schema: { type: integer, minimum: 0, default: 0 }
+            responses:
+                "200":
+                    description: Open findings
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    total: { type: integer }
+                                    limit: { type: integer }
+                                    offset: { type: integer }
+                                    findings:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                id: { type: string, format: uuid }
+                                                repo_id: { type: string, format: uuid }
+                                                repo_full_name: { type: string }
+                                                tool: { type: string }
+                                                rule_id: { type: string }
+                                                severity: { type: string, enum: [critical, high, medium, low] }
+                                                category: { type: string }
+                                                file_path: { type: string }
+                                                line: { type: [integer, "null"] }
+                                                message: { type: string }
+                                                snippet: { type: [string, "null"] }
+                                                package: { type: [string, "null"] }
+                                                installed_version: { type: [string, "null"] }
+                                                fixed_version: { type: [string, "null"] }
+                                                advisory_id: { type: [string, "null"] }
+                                                ai_verdict: { type: [string, "null"], enum: [real, false_positive, accepted, unsure, null] }
+                                                ai_reason: { type: [string, "null"] }
+                                                confirmed_real: { type: boolean, description: A person confirmed this finding as real. }
+                "400":
+                    description: Unknown severity
+                "403":
+                    description: The caller is not an agent
     /v1/scan/findings/{id}:
         get:
             tags: [Scan]
@@ -35254,6 +35442,20 @@ components:
             type: object
             required: [id, name, agent_id, status, keep_warm, persistent_volume, created_at, updated_at]
             properties:
+                scan:
+                    type: array
+                    description: 1Claw Scan repositories linked to this runtime or its agent, with what is open in each. Present only on a single-runtime read or a start, and only when a repository is linked. Advisory; nothing is blocked.
+                    items:
+                        type: object
+                        properties:
+                            repo_id: { type: string, format: uuid }
+                            full_name: { type: string }
+                            default_branch: { type: string }
+                            open_critical: { type: integer }
+                            open_high: { type: integer }
+                            open_medium: { type: integer }
+                            open_low: { type: integer }
+                            last_scanned_at: { type: [string, "null"], format: date-time }
                 previous_image_digest:
                     type: [string, "null"]
                 image_digest:
