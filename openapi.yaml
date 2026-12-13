@@ -13970,6 +13970,33 @@ paths:
                                             weekly:
                                                 type: boolean
                                                 description: The Monday security posture email. Default true.
+                                    slack:
+                                        type: object
+                                        description: Alerts to a Slack channel. The webhook URL is never returned.
+                                        properties:
+                                            connected:
+                                                type: boolean
+                                                description: Whether a Slack incoming webhook is stored.
+                                            hint:
+                                                type: string
+                                                nullable: true
+                                                description: The stored webhook URL's last four characters.
+                                            alerts:
+                                                type: string
+                                                enum: [off, critical, high]
+                                                description: What is posted when a scan finds something for the first time. Default `critical`.
+                                            weekly:
+                                                type: boolean
+                                                description: The Monday posture summary. Default true.
+                                            last_ok_at:
+                                                type: string
+                                                format: date-time
+                                                nullable: true
+                                                description: When Slack last accepted a message.
+                                            last_error:
+                                                type: string
+                                                nullable: true
+                                                description: Why Slack refused the last message, if it did (for example a removed webhook).
         put:
             tags: [Scan]
             x-beta: true
@@ -13986,8 +14013,29 @@ paths:
                     application/json:
                         schema:
                             type: object
-                            description: Send `triage`, `email` or both, each with only the settings to change.
+                            description: Send `triage`, `email`, `slack` or any of them, each with only the settings to change.
                             properties:
+                                slack:
+                                    type: object
+                                    description: |
+                                        Alerts to a Slack channel. Messages carry what the emails carry: counts, each
+                                        finding's rule or package and its file, never code.
+                                    properties:
+                                        webhook_url:
+                                            type: string
+                                            description: |
+                                                A Slack incoming-webhook URL (`https://hooks.slack.com/services/T…/B…/…`);
+                                                no other host is accepted. Scan posts a message to it first and saves it
+                                                only if Slack accepts. Stored encrypted and never returned. Needs strong
+                                                step-up (`X-Auth-Confirm`, purpose `scan.settings.slack`).
+                                        disconnect:
+                                            type: boolean
+                                            description: "`true` forgets the stored webhook. Not together with `webhook_url`."
+                                        alerts:
+                                            type: string
+                                            enum: [off, critical, high]
+                                        weekly:
+                                            type: boolean
                                 email:
                                     type: object
                                     description: Which emails the organization's owners and admins (with a verified address) get from Scan.
