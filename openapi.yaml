@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
     title: 1Claw API
-    version: "0.61.100"
+    version: "0.61.101"
     description: |
         Secure secret management for AI agents. Provides vaults, secrets,
         policy-based access control, agent identity, Intents API,
@@ -14370,6 +14370,60 @@ paths:
                                 type: object
                 "404":
                     description: No such repository
+    /v1/scan/repos/{id}/sbom:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: Export a repository's dependencies as a CycloneDX SBOM
+            description: CycloneDX 1.5, from the package list of the repository's last default-branch scan. A package named by several lockfiles is one component. 404 until the repository has been scanned by a scanner that records packages.
+            operationId: exportScanSbom
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: A CycloneDX document
+                    content:
+                        application/vnd.cyclonedx+json:
+                            schema:
+                                type: object
+                "404":
+                    description: No such repository, or no package list yet
+    /v1/scan/inventory:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: Find where a package is used
+            description: Every repository, lockfile and version of the packages whose name contains `q`, from each repository's last default-branch scan, whether or not a vulnerability is known. An exact name match is listed first. At most 500 rows; `truncated` says when there were more.
+            operationId: searchScanInventory
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }
+            responses:
+                "200":
+                    description: Matching packages
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    truncated: { type: boolean }
+                                    packages:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                package: { type: string }
+                                                ecosystem: { type: string }
+                                                version: { type: string }
+                                                repo_id: { type: string, format: uuid }
+                                                repo: { type: string }
+                                                file_path: { type: string }
+                                                license: { type: string, nullable: true }
+                "400":
+                    description: "`q` is missing, too short or too long"
     /v1/scan/findings/verdicts:
         post:
             tags: [Scan]
@@ -14632,6 +14686,18 @@ paths:
             responses:
                 "200":
                     description: Stored; counts returned
+    /v1/scan/internal/runs/{id}/packages:
+        post:
+            tags: [Scan]
+            x-internal: true
+            summary: Scanner job uploads part of a run's package list (internal)
+            operationId: uploadScanRunPackages
+            security: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Stored
     /v1/scan/internal/runs/{id}/fail:
         post:
             tags: [Scan]
