@@ -21591,7 +21591,7 @@
                     "properties": {
                       "webhook_url": {
                         "type": "string",
-                        "description": "A Slack incoming-webhook URL (`https://hooks.slack.com/services/T…/B…/…`);\nno other host is accepted. Scan posts a message to it first and saves it\nonly if Slack accepts. Stored encrypted and never returned. Needs strong\nstep-up (`X-Reauth-Token`, purpose `scan.settings.slack`).\n"
+                        "description": "A Slack incoming-webhook URL (`https://hooks.slack.com/services/T…/B…/…`);\nno other host is accepted. Scan posts a message to it first and saves it\nonly if Slack accepts. Stored encrypted and never returned. Needs strong\nstep-up (`X-Auth-Confirm`, purpose `scan.settings.slack`).\n"
                       },
                       "disconnect": {
                         "type": "boolean",
