@@ -23849,6 +23849,364 @@
         }
       }
     },
+    "/v1/scan/repos/{id}/fix-pr": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Open a fix pull request",
+        "description": "Asks Scan to open a pull request that upgrades the repository's vulnerable dependencies to the\nsmallest versions that fix them. Owner or admin only, with a strong confirmation in the\n`X-Auth-Confirm` header, and not available to connected MCP clients. The repository must have the\nseparate 1Claw Scan Fixes GitHub App installed. Only manifests and lockfiles are changed\n(`package.json`, `package-lock.json`, `pnpm-lock.yaml`, pinned `requirements*.txt` lines); install\nscripts are never run, and nothing is merged. Upgrades that cannot be made are listed in `skipped`\nwith a reason.\n",
+        "operationId": "requestScanFixPr",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Auth-Confirm",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Step-up confirmation for purpose `scan.repo.fix`."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "high",
+                      "all"
+                    ],
+                    "description": "`high` (default) upgrades critical and high findings; `all` upgrades every severity."
+                  },
+                  "packages": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Only these packages. Omit for every package at that severity."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The fix is being prepared. Poll `GET /v1/scan/fix-prs`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "repo_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "repo_full_name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "claimed",
+                        "opened",
+                        "no_change",
+                        "failed"
+                      ]
+                    },
+                    "upgrades": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "What was asked for: file_path, package, from, to."
+                    },
+                    "applied": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "The upgrades that were made."
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Upgrades left out, each with a package and a reason."
+                    },
+                    "pr_number": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "pr_url": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "finished_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing here can be upgraded by a fix pull request"
+          },
+          "403": {
+            "description": "Not an owner or admin, or a connected MCP client"
+          },
+          "409": {
+            "description": "The Fixes app is not installed on the repository, or a fix is already being prepared"
+          },
+          "503": {
+            "description": "Fix pull requests are not set up"
+          }
+        }
+      }
+    },
+    "/v1/scan/fix-prs": {
+      "get": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "List fix pull requests",
+        "description": "Recent fix pull requests Scan was asked to open and how each ended.",
+        "operationId": "listScanFixPrs",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "repo_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first, at most 50",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean",
+                      "description": "False until fix pull requests are set up."
+                    },
+                    "install_url": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Where to install the 1Claw Scan Fixes app."
+                    },
+                    "fixes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "repo_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "repo_full_name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "claimed",
+                              "opened",
+                              "no_change",
+                              "failed"
+                            ]
+                          },
+                          "upgrades": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            },
+                            "description": "What was asked for: file_path, package, from, to."
+                          },
+                          "applied": {
+                            "type": "array",
+                            "nullable": true,
+                            "items": {
+                              "type": "object"
+                            },
+                            "description": "The upgrades that were made."
+                          },
+                          "skipped": {
+                            "type": "array",
+                            "nullable": true,
+                            "items": {
+                              "type": "object"
+                            },
+                            "description": "Upgrades left out, each with a package and a reason."
+                          },
+                          "pr_number": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "pr_url": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "error": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "finished_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/fixes/{id}/claim": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Fix job claims a request (internal)",
+        "operationId": "claimScanFix",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A read-only token for the one repository and the upgrades to make"
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/fixes/{id}/result": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Fix job returns changed manifests (internal)",
+        "operationId": "submitScanFix",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checked; the pull request was opened, or nothing changed"
+          }
+        }
+      }
+    },
+    "/v1/scan/internal/fixes/{id}/fail": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-internal": true,
+        "summary": "Fix job reports a failure (internal)",
+        "operationId": "failScanFix",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          }
+        }
+      }
+    },
     "/v1/oauth/consents/{app_id}": {
       "delete": {
         "tags": [
