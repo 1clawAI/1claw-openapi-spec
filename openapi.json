@@ -21614,6 +21614,12 @@
                           "description": "Default true. When false, fix pull request routes answer 403."
                         }
                       }
+                    },
+                    "sla": {
+                      "$ref": "#/components/schemas/ScanSlaDays"
+                    },
+                    "sla_defaults": {
+                      "$ref": "#/components/schemas/ScanSlaDays"
                     }
                   }
                 }
@@ -21641,8 +21647,34 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Send `triage`, `email`, `slack`, `fix_prs` or any of them, each with only the settings to change.",
+                "description": "Send `triage`, `email`, `slack`, `fix_prs`, `sla` or any of them, each with only the settings to change.",
                 "properties": {
+                  "sla": {
+                    "type": "object",
+                    "description": "Days to fix by severity, only the ones to change, such as `{\"high\": 14}`. Each a whole number from 0 (no deadline) to 365.",
+                    "properties": {
+                      "critical": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 365
+                      },
+                      "high": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 365
+                      },
+                      "medium": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 365
+                      },
+                      "low": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 365
+                      }
+                    }
+                  },
                   "fix_prs": {
                     "type": "object",
                     "properties": {
@@ -22260,6 +22292,18 @@
             }
           },
           {
+            "name": "overdue",
+            "in": "query",
+            "description": "`true`: only findings past their fix-by date. `false`: only the rest, including findings with no deadline",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -22393,6 +22437,18 @@
               "enum": [
                 "exclude",
                 "only"
+              ]
+            }
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "description": "`true`: only findings past their fix-by date. `false`: only the rest, including findings with no deadline",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
               ]
             }
           },
@@ -23002,6 +23058,19 @@
                         },
                         "oldest_open_high_days": {
                           "type": "number"
+                        },
+                        "overdue": {
+                          "type": "integer",
+                          "description": "Open findings in what ships past their fix-by date"
+                        },
+                        "overdue_high": {
+                          "type": "integer",
+                          "description": "Of those",
+                          "critical and high": null
+                        },
+                        "due_7d": {
+                          "type": "integer",
+                          "description": "Open findings in what ships that fall due in the next 7 days"
                         }
                       }
                     },
@@ -23612,6 +23681,14 @@
                           "dev_only": {
                             "type": "boolean",
                             "description": "The package is only used to build and test the project; it is not part of what ships."
+                          },
+                          "due_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "When it should be fixed by: first seen plus the organization's days for its severity. Null when it has no deadline (fixed, dismissed, info, or 0 days)."
                           },
                           "fix_pr_number": {
                             "type": [
@@ -42522,6 +42599,33 @@
       }
     },
     "schemas": {
+      "ScanSlaDays": {
+        "type": "object",
+        "x-beta": true,
+        "description": "Days to fix an open finding, by severity, counted from when Scan first found it. 0 means no deadline. Defaults: critical 7, high 30, medium 90, low 180.",
+        "properties": {
+          "critical": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "high": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "medium": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "low": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        }
+      },
       "ScanBatchFixRepo": {
         "type": "object",
         "description": "A repository a batch opens a fix pull request for.",

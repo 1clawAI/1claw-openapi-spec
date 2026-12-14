@@ -14037,6 +14037,10 @@ paths:
                                             enabled:
                                                 type: boolean
                                                 description: Default true. When false, fix pull request routes answer 403.
+                                    sla:
+                                        $ref: "#/components/schemas/ScanSlaDays"
+                                    sla_defaults:
+                                        $ref: "#/components/schemas/ScanSlaDays"
         put:
             tags: [Scan]
             x-beta: true
@@ -14053,8 +14057,16 @@ paths:
                     application/json:
                         schema:
                             type: object
-                            description: Send `triage`, `email`, `slack`, `fix_prs` or any of them, each with only the settings to change.
+                            description: Send `triage`, `email`, `slack`, `fix_prs`, `sla` or any of them, each with only the settings to change.
                             properties:
+                                sla:
+                                    type: object
+                                    description: "Days to fix by severity, only the ones to change, such as `{\"high\": 14}`. Each a whole number from 0 (no deadline) to 365."
+                                    properties:
+                                        critical: { type: integer, minimum: 0, maximum: 365 }
+                                        high: { type: integer, minimum: 0, maximum: 365 }
+                                        medium: { type: integer, minimum: 0, maximum: 365 }
+                                        low: { type: integer, minimum: 0, maximum: 365 }
                                 fix_prs:
                                     type: object
                                     properties:
@@ -14363,6 +14375,7 @@ paths:
                 - { name: ai, in: query, description: "Claude's verdict; `none` for findings Claude has not reviewed", schema: { type: string, enum: [real, false_positive, accepted, unsure, none] } }
                 - { name: q, in: query, description: "Text to find in the file path, message or rule id", schema: { type: string, maxLength: 200 } }
                 - { name: dev, in: query, description: "`exclude`: only findings in what ships. `only`: only findings in development dependencies (packages used to build and test)", schema: { type: string, enum: [exclude, only] } }
+                - { name: overdue, in: query, description: "`true`: only findings past their fix-by date. `false`: only the rest, including findings with no deadline", schema: { type: string, enum: ["true", "false"] } }
                 - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
                 - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
             responses:
@@ -14387,6 +14400,7 @@ paths:
                 - { name: ai, in: query, description: "Claude's verdict; `none` for findings Claude has not reviewed", schema: { type: string, enum: [real, false_positive, accepted, unsure, none] } }
                 - { name: q, in: query, description: "Text to find in the file path, message or rule id", schema: { type: string, maxLength: 200 } }
                 - { name: dev, in: query, description: "`exclude`: only findings in what ships. `only`: only findings in development dependencies (packages used to build and test)", schema: { type: string, enum: [exclude, only] } }
+                - { name: overdue, in: query, description: "`true`: only findings past their fix-by date. `false`: only the rest, including findings with no deadline", schema: { type: string, enum: ["true", "false"] } }
                 - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
             responses:
                 "200":
@@ -14637,6 +14651,9 @@ paths:
                                             open_high: { type: integer }
                                             open_high_over_30d: { type: integer }
                                             oldest_open_high_days: { type: number }
+                                            overdue: { type: integer, description: Open findings in what ships past their fix-by date }
+                                            overdue_high: { type: integer, description: Of those, critical and high }
+                                            due_7d: { type: integer, description: Open findings in what ships that fall due in the next 7 days }
                                     weeks:
                                         type: array
                                         items:
@@ -14880,6 +14897,7 @@ paths:
                                                 advisory_id: { type: [string, "null"] }
                                                 exploited: { type: boolean, description: "The advisory is in CISA's catalog of vulnerabilities known to be exploited." }
                                                 dev_only: { type: boolean, description: "The package is only used to build and test the project; it is not part of what ships." }
+                                                due_at: { type: [string, "null"], format: date-time, description: "When it should be fixed by: first seen plus the organization's days for its severity. Null when it has no deadline (fixed, dismissed, info, or 0 days)." }
                                                 fix_pr_number: { type: [integer, "null"], description: "The fix pull request Scan opened for this finding's package: an open one first, otherwise a merged one. A closed one is not linked." }
                                                 fix_pr_url: { type: [string, "null"] }
                                                 fix_pr_state: { type: [string, "null"], enum: [open, merged, null], description: Null for a pull request opened before Scan tracked its state. }
@@ -26283,6 +26301,15 @@ components:
                         $ref: "#/components/schemas/ProblemDetails"
 
     schemas:
+        ScanSlaDays:
+            type: object
+            x-beta: true
+            description: "Days to fix an open finding, by severity, counted from when Scan first found it. 0 means no deadline. Defaults: critical 7, high 30, medium 90, low 180."
+            properties:
+                critical: { type: integer, minimum: 0, maximum: 365 }
+                high: { type: integer, minimum: 0, maximum: 365 }
+                medium: { type: integer, minimum: 0, maximum: 365 }
+                low: { type: integer, minimum: 0, maximum: 365 }
         ScanBatchFixRepo:
             type: object
             description: A repository a batch opens a fix pull request for.
