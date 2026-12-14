@@ -39531,6 +39531,303 @@
         }
       }
     },
+    "/v1/platform/connections/{connection_id}/approval-requests": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Ask a connected user to approve something your app is about to do, confirmed with their passkey.",
+        "description": "For actions your app carries out itself and wants a person's explicit yes for: pairing an\nextension, raising a limit, deleting an account. Send the returned `approve_url` to the user and\nshow `user_code` beside it. The 1claw.co page names your app and shows `summary` word for word;\nthe user confirms with their passkey (created at their first approval, shared with reveals and\ndelegation for this connection) and is emailed a record. Poll\n`GET .../approval-requests/{request_id}` for the outcome, then call `.../consume` at the moment\nyou act and go ahead only if it answers 200.\n\n1Claw records the decision. It does not carry out or enforce the action. `summary` cannot be\nchanged after the request is made and may not contain links or markup. At most 5 open requests\nper connection; each expires after 10 minutes.\n",
+        "operationId": "create_approval_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action",
+                  "summary"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "account.delete",
+                    "description": "A short label for your own records: lower-case letters, digits, '.', '-' and '_'."
+                  },
+                  "summary": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 300,
+                    "example": "Delete your Sentinel account and everything in it",
+                    "description": "What the user is approving, in plain words. Shown to them exactly as sent."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "request_id, connection_id, action, summary, status (pending), user_code, approve_url (for the user only), interval, expires_in"
+          },
+          "400": {
+            "description": "An invalid action, a summary outside 8 to 300 characters or containing a link or markup, or a user with no email address"
+          },
+          "404": {
+            "description": "Not one of this app's connections"
+          },
+          "409": {
+            "description": "The connection is disconnected"
+          },
+          "429": {
+            "description": "5 requests are already open for this connection"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/approval-requests/{request_id}": {
+      "get": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "The outcome of an approval request: pending, approved, denied or expired.",
+        "operationId": "get_approval_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "request_id, connection_id, action, summary, status, created_at, expires_at, decided_at, consumed_at"
+          },
+          "404": {
+            "description": "Not this app's request"
+          }
+        }
+      }
+    },
+    "/v1/platform/connections/{connection_id}/approval-requests/{request_id}/consume": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Spend an approval, once, at the moment your app carries out the action.",
+        "description": "Answers 200 exactly once for an approved request, within 15 minutes of the approval. A second\ncall, a request that was denied, expired or is still pending, and an approval older than 15\nminutes all answer 409. Act only on 200.\n",
+        "operationId": "consume_approval_request",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "request_id, action, summary, status (approved), consumed (true)"
+          },
+          "404": {
+            "description": "Not this app's request"
+          },
+          "409": {
+            "description": "No unused approval"
+          }
+        }
+      }
+    },
+    "/v1/action-approvals/{id}": {
+      "get": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "What a connected user is asked to approve, with the WebAuthn options. Public; the link token is the credential.",
+        "operationId": "get_action_approval",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "status, platform_name, summary, user_code, requester_ip, expires_at; while pending also needs_enrollment and webauthn"
+          },
+          "404": {
+            "description": "No such request, or the wrong token"
+          }
+        }
+      }
+    },
+    "/v1/action-approvals/{id}/approve": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Approve with the user's passkey. Public; the link token is the credential.",
+        "operationId": "approve_action",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  },
+                  "registration": {
+                    "type": "object",
+                    "description": "A new passkey",
+                    "at the first approval for this connection.": null
+                  },
+                  "assertion": {
+                    "type": "object",
+                    "description": "An assertion from the passkey already enrolled."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "status (approved), enrolled"
+          },
+          "404": {
+            "description": "No such request, or the wrong token"
+          },
+          "409": {
+            "description": "No longer waiting for a decision"
+          }
+        }
+      }
+    },
+    "/v1/action-approvals/{id}/deny": {
+      "post": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Deny the request. Public; the link token is the credential.",
+        "operationId": "deny_action",
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "t"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "status (denied)"
+          },
+          "404": {
+            "description": "No such request, or the wrong token"
+          },
+          "409": {
+            "description": "No longer waiting for a decision"
+          }
+        }
+      }
+    },
     "/v1/reveal-approvals/{id}": {
       "get": {
         "tags": [
