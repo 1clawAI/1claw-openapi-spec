@@ -21556,6 +21556,16 @@
                           "description": "Why Slack refused the last message, if it did (for example a removed webhook)."
                         }
                       }
+                    },
+                    "fix_prs": {
+                      "type": "object",
+                      "description": "Whether Scan may open fix pull requests for the organization.",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "Default true. When false, fix pull request routes answer 403."
+                        }
+                      }
                     }
                   }
                 }
@@ -21583,8 +21593,17 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Send `triage`, `email`, `slack` or any of them, each with only the settings to change.",
+                "description": "Send `triage`, `email`, `slack`, `fix_prs` or any of them, each with only the settings to change.",
                 "properties": {
+                  "fix_prs": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Switch fix pull requests on or off for the organization. Off takes effect at\nonce. On needs strong step-up (`X-Auth-Confirm`, purpose `scan.repo.fix`).\n"
+                      }
+                    }
+                  },
                   "slack": {
                     "type": "object",
                     "description": "Alerts to a Slack channel. Messages carry what the emails carry: counts, each\nfinding's rule or package and its file, never code.\n",
@@ -23993,7 +24012,7 @@
             "description": "Nothing here can be upgraded by a fix pull request"
           },
           "403": {
-            "description": "Not an owner or admin, or a connected MCP client"
+            "description": "Not an owner or admin, a connected MCP client, or fix pull requests are switched off"
           },
           "409": {
             "description": "The Fixes app is not installed on the repository, or a fix is already being prepared"
@@ -24005,6 +24024,141 @@
       }
     },
     "/v1/scan/fix-prs": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Open fix pull requests for many repositories",
+        "description": "Opens a fix pull request for each repository that has a dependency one can upgrade, with a single\nconfirmation for the whole batch. Leave `repo_ids` out for every repository in the organization.\nWith `dry_run: true` nothing is changed and no confirmation is needed: the answer lists the\nrepositories a fix would start for (`ready`) and the ones it would leave out, each with a `code`\nand a reason (`skipped`). Without it, the same lists come back as `started` and `skipped`.\nA repository is skipped when it has nothing to upgrade, is a private (enclave) repository, has a\nfix being prepared, already has a pull request from Scan for the same upgrades, or does not have\nthe 1Claw Scan Fixes app installed. At most 25 fixes start per request. Owner or admin only, and\nnot available to connected MCP clients.\n",
+        "operationId": "requestScanFixPrs",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Auth-Confirm",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Step-up confirmation for purpose `scan.repo.fix`. Required unless `dry_run` is true."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "repo_ids": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Only these repositories. Omit for every repository with something to upgrade."
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "high",
+                      "all"
+                    ],
+                    "description": "`high` (default) upgrades critical and high findings; `all` upgrades every severity."
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "description": "Report what would happen and change nothing."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was started (or, on a dry run, what would be) and what was left out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "ready": {
+                      "type": "array",
+                      "description": "Dry run only. Repositories a fix would start for.",
+                      "items": {
+                        "$ref": "#/components/schemas/ScanBatchFixRepo"
+                      }
+                    },
+                    "started": {
+                      "type": "array",
+                      "description": "Repositories a fix was started for. Poll `GET /v1/scan/fix-prs`.",
+                      "items": {
+                        "$ref": "#/components/schemas/ScanBatchFixRepo"
+                      }
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "repo_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "repo": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "no_upgrades",
+                              "private",
+                              "in_progress",
+                              "already_open",
+                              "app_not_installed",
+                              "over_limit",
+                              "not_found",
+                              "failed"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The open pull request",
+                            "or where to install the Fixes app.": null
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No repository has anything a fix pull request can upgrade"
+          },
+          "403": {
+            "description": "Not an owner or admin, a connected MCP client, or fix pull requests are switched off"
+          },
+          "503": {
+            "description": "Fix pull requests are not set up"
+          }
+        }
+      },
       "get": {
         "tags": [
           "Scan"
@@ -24039,6 +24193,10 @@
                     "available": {
                       "type": "boolean",
                       "description": "False until fix pull requests are set up."
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "False when the organization has switched fix pull requests off."
                     },
                     "install_url": {
                       "type": "string",
@@ -41573,6 +41731,45 @@
       }
     },
     "schemas": {
+      "ScanBatchFixRepo": {
+        "type": "object",
+        "description": "A repository a batch opens a fix pull request for.",
+        "properties": {
+          "repo_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "repo": {
+            "type": "string",
+            "description": "The repository's full name."
+          },
+          "upgrades": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file_path": {
+                  "type": "string"
+                },
+                "package": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Set once the fix has been started. Absent on a dry run."
+          }
+        }
+      },
       "MyReferralsResponse": {
         "type": "object",
         "required": [
