@@ -14873,6 +14873,7 @@ paths:
                                                 installed_version: { type: [string, "null"] }
                                                 fixed_version: { type: [string, "null"] }
                                                 advisory_id: { type: [string, "null"] }
+                                                exploited: { type: boolean, description: "The advisory is in CISA's catalog of vulnerabilities known to be exploited." }
                                                 ai_verdict: { type: [string, "null"], enum: [real, false_positive, accepted, unsure, null] }
                                                 ai_reason: { type: [string, "null"] }
                                                 confirmed_real: { type: boolean, description: A person confirmed this finding as real. }

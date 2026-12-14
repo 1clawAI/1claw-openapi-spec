@@ -23562,6 +23562,10 @@
                               "null"
                             ]
                           },
+                          "exploited": {
+                            "type": "boolean",
+                            "description": "The advisory is in CISA's catalog of vulnerabilities known to be exploited."
+                          },
                           "ai_verdict": {
                             "type": [
                               "string",
