@@ -3056,10 +3056,58 @@
         ],
         "responses": {
           "204": {
-            "description": "Secret deleted"
+            "description": "Secret deleted. It can be put back for 7 days with `POST /v1/vaults/{vault_id}/secret-restore/{path}`."
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/vaults/{vault_id}/secret-restore/{path}": {
+      "post": {
+        "tags": [
+          "Secrets"
+        ],
+        "summary": "Restore a deleted secret",
+        "description": "Puts back a secret deleted in the last 7 days: every version the delete removed, unchanged.\nNeeds what the delete needed (write on the path, and the organization's `secret.delete`\napproval rule if it has one). Answers 409 when something has been stored at the path since,\nso a restore never replaces a newer value, and 404 when nothing deleted there is still\ninside the 7 days. Secrets deleted before 2026-12-14 cannot be restored.\n",
+        "operationId": "restoreSecret",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VaultId"
+          },
+          {
+            "$ref": "#/components/parameters/SecretPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "versions_restored": {
+                      "type": "integer",
+                      "description": "How many versions came back."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No write access to the path"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "A secret is stored at this path now"
           }
         }
       }
@@ -38195,6 +38243,10 @@
                             "format": "date-time",
                             "description": "When the running image last changed. A runtime keeps its image until it is restarted"
                           },
+                          "outdated": {
+                            "type": "boolean",
+                            "description": "True when a newer image has been seen for the image this runtime is on, so a restart would move it to the newer one. Nothing restarts a runtime because of this"
+                          },
                           "created_at": {
                             "type": "string",
                             "format": "date-time"
@@ -57559,6 +57611,10 @@
           "updated_at"
         ],
         "properties": {
+          "outdated": {
+            "type": "boolean",
+            "description": "True when a newer image has been seen for the image this runtime is on, so a restart would move it to the newer one. Present on a single-runtime read. Nothing restarts a runtime because of this."
+          },
           "scan": {
             "type": "array",
             "description": "1Claw Scan repositories linked to this runtime or its agent, with what is open in each. Present only on a single-runtime read or a start, and only when a repository is linked. Advisory; nothing is blocked.",
