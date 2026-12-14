@@ -14362,6 +14362,7 @@ paths:
                 - { name: rule_id, in: query, description: Only this rule, schema: { type: string } }
                 - { name: ai, in: query, description: "Claude's verdict; `none` for findings Claude has not reviewed", schema: { type: string, enum: [real, false_positive, accepted, unsure, none] } }
                 - { name: q, in: query, description: "Text to find in the file path, message or rule id", schema: { type: string, maxLength: 200 } }
+                - { name: dev, in: query, description: "`exclude`: only findings in what ships. `only`: only findings in development dependencies (packages used to build and test)", schema: { type: string, enum: [exclude, only] } }
                 - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
                 - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
             responses:
@@ -14385,6 +14386,7 @@ paths:
                 - { name: rule_id, in: query, description: Only this rule, schema: { type: string } }
                 - { name: ai, in: query, description: "Claude's verdict; `none` for findings Claude has not reviewed", schema: { type: string, enum: [real, false_positive, accepted, unsure, none] } }
                 - { name: q, in: query, description: "Text to find in the file path, message or rule id", schema: { type: string, maxLength: 200 } }
+                - { name: dev, in: query, description: "`exclude`: only findings in what ships. `only`: only findings in development dependencies (packages used to build and test)", schema: { type: string, enum: [exclude, only] } }
                 - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
             responses:
                 "200":
@@ -14874,6 +14876,7 @@ paths:
                                                 fixed_version: { type: [string, "null"] }
                                                 advisory_id: { type: [string, "null"] }
                                                 exploited: { type: boolean, description: "The advisory is in CISA's catalog of vulnerabilities known to be exploited." }
+                                                dev_only: { type: boolean, description: "The package is only used to build and test the project; it is not part of what ships." }
                                                 ai_verdict: { type: [string, "null"], enum: [real, false_positive, accepted, unsure, null] }
                                                 ai_reason: { type: [string, "null"] }
                                                 confirmed_real: { type: boolean, description: A person confirmed this finding as real. }
