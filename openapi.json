@@ -22539,6 +22539,19 @@
                           },
                           "severity": {
                             "type": "string"
+                          },
+                          "open_pr_number": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "An open fix pull request Scan opened that already makes this upgrade. A new fix request skips it."
+                          },
+                          "open_pr_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         }
                       }
@@ -23600,6 +23613,31 @@
                             "type": "boolean",
                             "description": "The package is only used to build and test the project; it is not part of what ships."
                           },
+                          "fix_pr_number": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "The fix pull request Scan opened for this finding's package: an open one first, otherwise a merged one. A closed one is not linked."
+                          },
+                          "fix_pr_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fix_pr_state": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "open",
+                              "merged",
+                              null
+                            ],
+                            "description": "Null for a pull request opened before Scan tracked its state."
+                          },
                           "ai_verdict": {
                             "type": [
                               "string",
@@ -24354,6 +24392,17 @@
                           "pr_url": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "pr_state": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": [
+                              "open",
+                              "merged",
+                              "closed",
+                              null
+                            ],
+                            "description": "Where the pull request stands on GitHub, kept current from its webhook. Null before Scan tracked it."
                           },
                           "error": {
                             "type": "string",

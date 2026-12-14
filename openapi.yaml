@@ -14448,6 +14448,8 @@ paths:
                                                 high: { type: integer }
                                                 no_fix: { type: integer, description: Findings that stay open after the upgrade }
                                                 severity: { type: string }
+                                                open_pr_number: { type: [integer, "null"], description: "An open fix pull request Scan opened that already makes this upgrade. A new fix request skips it." }
+                                                open_pr_url: { type: [string, "null"] }
     /v1/scan/packages:
         get:
             tags: [Scan]
@@ -14878,6 +14880,9 @@ paths:
                                                 advisory_id: { type: [string, "null"] }
                                                 exploited: { type: boolean, description: "The advisory is in CISA's catalog of vulnerabilities known to be exploited." }
                                                 dev_only: { type: boolean, description: "The package is only used to build and test the project; it is not part of what ships." }
+                                                fix_pr_number: { type: [integer, "null"], description: "The fix pull request Scan opened for this finding's package: an open one first, otherwise a merged one. A closed one is not linked." }
+                                                fix_pr_url: { type: [string, "null"] }
+                                                fix_pr_state: { type: [string, "null"], enum: [open, merged, null], description: Null for a pull request opened before Scan tracked its state. }
                                                 ai_verdict: { type: [string, "null"], enum: [real, false_positive, accepted, unsure, null] }
                                                 ai_reason: { type: [string, "null"] }
                                                 confirmed_real: { type: boolean, description: A person confirmed this finding as real. }
@@ -15190,6 +15195,7 @@ paths:
                                                 skipped: { type: array, nullable: true, items: { type: object }, description: "Upgrades left out, each with a package and a reason." }
                                                 pr_number: { type: integer, nullable: true }
                                                 pr_url: { type: string, nullable: true }
+                                                pr_state: { type: string, nullable: true, enum: [open, merged, closed, null], description: "Where the pull request stands on GitHub, kept current from its webhook. Null before Scan tracked it." }
                                                 error: { type: string, nullable: true }
                                                 created_at: { type: string, format: date-time }
                                                 finished_at: { type: string, format: date-time, nullable: true }
