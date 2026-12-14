@@ -2086,6 +2086,8 @@ paths:
                 approval rule if it has one). Answers 409 when something has been stored at the path since,
                 so a restore never replaces a newer value, and 404 when nothing deleted there is still
                 inside the 7 days. Secrets deleted before 2026-12-14 cannot be restored.
+                Agent tokens cannot restore (403): deleting a secret is also how a person takes it away from
+                an agent.
             operationId: restoreSecret
             parameters:
                 - $ref: "#/components/parameters/VaultId"
@@ -24840,6 +24842,185 @@ paths:
                     description: "request_id, connection_id, vault_id, path, status, created_at, expires_at, decided_at"
                 '404':
                     description: Not this app's request on this connection
+    /v1/platform/connections/{connection_id}/job-grants:
+        post:
+            tags: [Platform]
+            summary: "Vault access scoped to one job: a short-lived token for a few exact secret paths, bound to the holder's key."
+            description: |
+                For handing a browser extension or runtime direct access to the secrets of one job, so your own
+                server never handles the value. The holder generates a P-256 keypair and gives you the public key;
+                you create the grant and pass the returned `token` to the holder.
+
+                The token works only on `GET` and `PUT /v1/job-access/{grant_id}/secret?path=`. It is not an API
+                token: every other route refuses it. Each request carries `Authorization: Bearer <token>`,
+                `X-1Claw-Job-Counter` (a number that goes up every time) and `X-1Claw-Job-Signature`: the holder's
+                ECDSA P-256 / SHA-256 signature, raw `r||s` base64url, over these six lines joined by `\n`:
+                `1claw-job-v1`, the grant id, the method, the path, the counter, and the lowercase hex SHA-256 of
+                the request body (of the empty string for `GET`).
+
+                Limits: 1 to 4 exact paths (no wildcards) in one of the connection's vaults; 60 to 900 seconds
+                (default 600); up to 20 reads and 10 writes (defaults 10 and 5); 10 live grants per connection.
+                Key-type secrets (`private_key`, `ssh_key`) are refused. A user who requires their own passkey for
+                every vault read gets no job grants (403).
+            operationId: create_job_grant
+            parameters:
+                - name: connection_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [paths, permissions, public_key]
+                            properties:
+                                paths: { type: array, minItems: 1, maxItems: 4, items: { type: string }, example: ["logins/abc", "pending/abc"] }
+                                permissions: { type: array, items: { type: string, enum: [read, write] } }
+                                public_key: { type: string, description: "The holder's P-256 public key: the 65-byte uncompressed point, base64url (WebCrypto exportKey(\"raw\"))." }
+                                vault_id: { type: string, format: uuid, description: "One of the connection's vaults. Default: the first." }
+                                ttl_seconds: { type: integer, minimum: 60, maximum: 900, default: 600 }
+                                max_reads: { type: integer, minimum: 1, maximum: 20, default: 10 }
+                                max_writes: { type: integer, minimum: 1, maximum: 10, default: 5 }
+                                label: { type: string, maxLength: 80 }
+            responses:
+                '201':
+                    description: "grant_id, token (shown once), access_url, connection_id, vault_id, paths, permissions, status, reads_left, writes_left, expires_at"
+                '400':
+                    description: "Paths that are missing, too many, invalid or wildcards; bad permissions, key, ttl or limits; a vault outside the connection"
+                '403':
+                    description: "The user requires their own passkey for vault reads, or the vault is a system key vault"
+                '404':
+                    description: Not one of this app's connections
+                '409':
+                    description: The connection is not active
+                '429':
+                    description: 10 grants are already live for this connection
+    /v1/platform/connections/{connection_id}/job-grants/{grant_id}:
+        get:
+            tags: [Platform]
+            summary: "A job grant's state and remaining uses."
+            operationId: get_job_grant
+            parameters:
+                - name: connection_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - name: grant_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '200':
+                    description: "grant_id, paths, permissions, status (active, expired, revoked), reads_left, writes_left, expires_at"
+                '404':
+                    description: Not this app's grant
+        delete:
+            tags: [Platform]
+            summary: "Revoke a job grant now."
+            operationId: revoke_job_grant
+            parameters:
+                - name: connection_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - name: grant_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '200':
+                    description: "grant_id, status (revoked)"
+                '404':
+                    description: Not this app's grant
+    /v1/job-access/{grant_id}/secret:
+        get:
+            tags: [Platform]
+            summary: "Read one of a job grant's secrets. The token plus the holder's signature is the credential."
+            operationId: job_read_secret
+            security: [{}]
+            parameters:
+                - name: grant_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - name: path
+                  in: query
+                  required: true
+                  schema: { type: string }
+                  description: One of the grant's paths, exactly as granted.
+                - name: X-1Claw-Job-Counter
+                  in: header
+                  required: true
+                  schema: { type: integer, minimum: 1 }
+                  description: A number that goes up with every request on this grant.
+                - name: X-1Claw-Job-Signature
+                  in: header
+                  required: true
+                  schema: { type: string }
+                  description: "ECDSA P-256 / SHA-256 signature, raw r||s (64 bytes), base64url, over the request (see the job-grants description)."
+            responses:
+                '200':
+                    description: "path, value, type, version"
+                '400':
+                    description: A key-type secret, or a secret that is not text
+                '401':
+                    description: A missing or wrong counter or signature
+                '403':
+                    description: "The grant expired, was revoked, or does not cover that path or action; or the user requires their own passkey"
+                '404':
+                    description: "No such grant or the wrong token; or no secret at that path"
+                '409':
+                    description: "The counter was already used, or no reads are left"
+        put:
+            tags: [Platform]
+            summary: "Write one of a job grant's secrets. The token plus the holder's signature is the credential."
+            operationId: job_write_secret
+            security: [{}]
+            parameters:
+                - name: grant_id
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - name: path
+                  in: query
+                  required: true
+                  schema: { type: string }
+                  description: One of the grant's paths, exactly as granted.
+                - name: X-1Claw-Job-Counter
+                  in: header
+                  required: true
+                  schema: { type: integer, minimum: 1 }
+                  description: A number that goes up with every request on this grant.
+                - name: X-1Claw-Job-Signature
+                  in: header
+                  required: true
+                  schema: { type: string }
+                  description: "ECDSA P-256 / SHA-256 signature, raw r||s (64 bytes), base64url, over the request (see the job-grants description)."
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [value]
+                            properties:
+                                value: { type: string, description: "1 byte to 64 KB of text." }
+                                type: { type: string, default: password }
+            responses:
+                '200':
+                    description: "path, version, type"
+                '400':
+                    description: "An invalid body or value, or a key-type secret"
+                '401':
+                    description: A missing or wrong counter or signature
+                '403':
+                    description: "The grant expired, was revoked, or does not cover that path or action"
+                '404':
+                    description: No such grant or the wrong token
+                '409':
+                    description: "The counter was already used, or no writes are left"
     /v1/platform/connections/{connection_id}/approval-requests:
         post:
             tags: [Platform]
@@ -26775,13 +26956,13 @@ components:
                     type: string
                 status:
                     type: string
-                    enum: [email_sent, no_account, social_account, invalid]
+                    enum: [email_sent, invalid]
                     description: |
-                        Outcome of the reset request:
-                        - email_sent: password reset email dispatched
-                        - no_account: no account found for the email
-                        - social_account: account uses Google/SSO sign-in
-                        - invalid: request was malformed
+                        - email_sent: the request was accepted. The answer is the same whether or not the
+                          address has an account, however that account signs in, and when a limit was reached
+                          (3 emails per account per hour, 10 requests per address per hour), so it cannot be
+                          used to learn who has an account. If there is an account, instructions were emailed.
+                        - invalid: no address was given
 
         ResetPasswordRequest:
             type: object
