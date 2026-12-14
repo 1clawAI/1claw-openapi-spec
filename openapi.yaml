@@ -14572,6 +14572,7 @@ paths:
                             properties:
                                 verdict: { type: string, nullable: true, enum: [real, false_positive, accepted] }
                                 reason: { type: string }
+                                review_in_days: { type: integer, minimum: 1, maximum: 365, description: "Only with `accepted`: put the finding back in needs-review after this many days, with its reason kept. Omit to accept for good. An accepted finding with no fix also comes back when a fix is released." }
                                 ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
                                 filter:
                                     type: object
@@ -14919,9 +14920,12 @@ paths:
                             properties:
                                 verdict: { type: string, nullable: true, enum: [real, false_positive, accepted] }
                                 reason: { type: string }
+                                review_in_days: { type: integer, minimum: 1, maximum: 365, description: "Only with `accepted`: put the finding back in needs-review after this many days, with its reason kept. Omit to accept for good. An accepted finding with no fix also comes back when a fix is released." }
             responses:
                 "200":
-                    description: Updated finding
+                    description: "Updated finding. `human_until` is the review date, if one was set; `reopened_at` and `reopened_why` are set on a finding whose verdict was cleared because that date passed or a fix appeared."
+                "400":
+                    description: A dismissal without a reason, or review_in_days outside 1 to 365 or with a verdict other than accepted
     /v1/scan/github/webhook-private:
         post:
             tags: [Scan]
