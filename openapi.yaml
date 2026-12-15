@@ -2076,6 +2076,47 @@ paths:
                 "404":
                     $ref: "#/components/responses/NotFound"
 
+    /v1/vaults/{vault_id}/secret-deletes:
+        get:
+            tags: [Secrets]
+            summary: List deletes that can still be restored
+            description: |
+                The deletes in this vault that can still be put back with `POST .../secret-restore/{path}`:
+                each path's newest delete in the last 7 days with nothing stored there since, when it
+                happened, and who did it. Only paths the caller could restore are listed. Names and times
+                only, never a value. At most 200, newest first. Agent tokens cannot list them (403), as
+                they cannot restore.
+            operationId: listRecentDeletes
+            parameters:
+                - $ref: "#/components/parameters/VaultId"
+            responses:
+                "200":
+                    description: Restorable deletes
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    window_days: { type: integer, example: 7 }
+                                    deletes:
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                path: { type: string }
+                                                deleted_at: { type: string, format: date-time }
+                                                restorable_until: { type: string, format: date-time }
+                                                versions: { type: integer }
+                                                deleted_by:
+                                                    type: object
+                                                    nullable: true
+                                                    properties:
+                                                        type: { type: string, enum: [user, agent, system] }
+                                                        id: { type: string, format: uuid }
+                "403":
+                    description: An agent token, or no access to the vault
+                "404":
+                    $ref: "#/components/responses/NotFound"
     /v1/vaults/{vault_id}/secret-restore/{path}:
         post:
             tags: [Secrets]
@@ -24922,6 +24963,11 @@ paths:
                                 max_reads: { type: integer, minimum: 1, maximum: 20, default: 10 }
                                 max_writes: { type: integer, minimum: 1, maximum: 10, default: 5 }
                                 label: { type: string, maxLength: 80 }
+                                metadata_keys:
+                                    type: array
+                                    maxItems: 10
+                                    items: { type: string, pattern: "^[A-Za-z0-9_.-]{1,64}$" }
+                                    description: "Metadata keys the holder may set when it writes (a write grant only). A write always keeps the secret's other metadata. `written_by` and `job_grant_id` are the vault's own and cannot be named."
             responses:
                 '201':
                     description: "grant_id, token (shown once), access_url, connection_id, vault_id, paths, permissions, status, reads_left, writes_left, expires_at"
@@ -25046,6 +25092,10 @@ paths:
                             properties:
                                 value: { type: string, description: "1 byte to 64 KB of text." }
                                 type: { type: string, default: password }
+                                metadata:
+                                    type: object
+                                    additionalProperties: true
+                                    description: "Values for keys the grant named in `metadata_keys`: a string of at most 1 KB, a number, true/false or null. Any other key is refused (400). The secret's existing metadata is kept; the vault also records `written_by` and `job_grant_id`."
             responses:
                 '200':
                     description: "path, version, type"
@@ -36177,6 +36227,10 @@ components:
                 outdated:
                     type: boolean
                     description: True when a newer image has been seen for the image this runtime is on, so a restart would move it to the newer one. Present on a single-runtime read. Nothing restarts a runtime because of this.
+                image_updated_at:
+                    type: string
+                    format: date-time
+                    description: When the running image last changed. A runtime keeps its image until it is restarted. Absent until the first change is recorded.
                 scan:
                     type: array
                     description: 1Claw Scan repositories linked to this runtime or its agent, with what is open in each. Present only on a single-runtime read or a start, and only when a repository is linked. Advisory; nothing is blocked.
