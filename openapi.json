@@ -22266,7 +22266,7 @@
         ],
         "x-beta": true,
         "summary": "List findings",
-        "description": "Sorted by severity. `review=needs_review` is the default view (no person's verdict yet).",
+        "description": "Sorted by severity. `review=needs_review` is the default view: no person's verdict yet, leaving out info-level notes unless `severity=info` asks for them.",
         "operationId": "listScanFindings",
         "security": [
           {
