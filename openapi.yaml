@@ -14074,7 +14074,7 @@ paths:
                                             type: boolean
                                             description: |
                                                 Switch fix pull requests on or off for the organization. Off takes effect at
-                                                once. On needs strong step-up (`X-Auth-Confirm`, purpose `scan.repo.fix`).
+                                                once. On needs strong step-up (`X-Auth-Confirm`, purpose `scan.fix.enable`).
                                 slack:
                                     type: object
                                     description: |
@@ -15077,7 +15077,7 @@ paths:
                 - BearerAuth: []
             parameters:
                 - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-                - { name: X-Auth-Confirm, in: header, required: true, schema: { type: string }, description: Step-up confirmation for purpose `scan.repo.fix`. }
+                - { name: X-Auth-Confirm, in: header, required: true, schema: { type: string }, description: "Step-up confirmation for purpose `scan.fix.repo:{id}`, good for this repository only." }
             requestBody:
                 required: false
                 content:
@@ -15135,7 +15135,7 @@ paths:
             security:
                 - BearerAuth: []
             parameters:
-                - { name: X-Auth-Confirm, in: header, required: false, schema: { type: string }, description: "Step-up confirmation for purpose `scan.repo.fix`. Required unless `dry_run` is true." }
+                - { name: X-Auth-Confirm, in: header, required: false, schema: { type: string }, description: "Step-up confirmation for purpose `scan.fix.batch:{plan_hash}`: the `confirm_purpose` a dry run with the same `repo_ids` returned. It confirms exactly that plan; if the plan has changed since, run the dry run again. Required unless `dry_run` is true." }
             requestBody:
                 required: false
                 content:
