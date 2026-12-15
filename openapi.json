@@ -22096,6 +22096,7 @@
         ],
         "x-beta": true,
         "summary": "List repositories with open-finding counts",
+        "description": "Each repository carries `checks_behind`: true when its last successful scan ran with older checks than Scan has now (a rescan adds what the new checks find). Always false for private repositories.",
         "operationId": "listScanRepos",
         "security": [
           {
