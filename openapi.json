@@ -22096,7 +22096,7 @@
         ],
         "x-beta": true,
         "summary": "List repositories with open-finding counts",
-        "description": "Each repository carries `checks_behind`: true when its last successful scan ran with older checks than Scan has now (a rescan adds what the new checks find). Always false for private repositories.",
+        "description": "Each repository carries `checks_behind`: true when its last successful scan ran with older checks than Scan has now (a rescan adds what the new checks find), always false for private repositories; `languages`, files per language from the last scan as `[{name, files}]` largest first (null before one); and `ecosystems`, the package ecosystems in its inventory.",
         "operationId": "listScanRepos",
         "security": [
           {
@@ -22220,6 +22220,92 @@
         }
       }
     },
+    "/v1/scan/repos/{id}/branch-scans": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Scan a pushed branch before review",
+        "description": "Looks up the branch's current commit on GitHub and scans it. Only the findings the branch adds over\nthe default branch are reported, on the run as `pr_findings`; the repository's findings are left as\nthey are and nothing is posted to GitHub. Shares the daily limit with pull request scans.\n",
+        "operationId": "scanBranch",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "branch"
+                ],
+                "properties": {
+                  "branch": {
+                    "type": "string",
+                    "maxLength": 250,
+                    "description": "A pushed branch other than the default branch"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "run_id",
+                    "branch",
+                    "head_sha"
+                  ],
+                  "properties": {
+                    "run_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "branch": {
+                      "type": "string"
+                    },
+                    "head_sha": {
+                      "type": "string",
+                      "description": "The commit being scanned"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a branch name, the default branch, scanning switched off, or a private-mode repository"
+          },
+          "404": {
+            "description": "No such repository, or GitHub has no such branch"
+          },
+          "429": {
+            "description": "The repository's daily limit of branch and pull request scans is reached"
+          }
+        }
+      }
+    },
     "/v1/scan/runs": {
       "get": {
         "tags": [
@@ -22254,7 +22340,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Runs, newest first. A pull request run has `trigger: pull_request`, `pr_number`, and\n`pr_findings` (the findings the pull request introduces); its `counts.new` is that number\nand it changes nothing in the repository's findings.\n"
+            "description": "Runs, newest first. A pull request run has `trigger: pull_request`, `pr_number`, and\n`pr_findings` (the findings the pull request introduces); its `counts.new` is that number\nand it changes nothing in the repository's findings. A branch run has `trigger: branch`,\n`pr_number: 0`, `branch`, and `pr_findings` in the same shape.\n"
           }
         }
       }
@@ -23187,8 +23273,8 @@
           "Scan"
         ],
         "x-beta": true,
-        "summary": "List remembered dismissals",
-        "description": "The dismissals this organization asked Scan to apply to new findings, each for one rule in one repository.",
+        "summary": "List rule settings",
+        "description": "The rule settings Scan applies by itself: each dismisses one rule's findings, or (`action: downgrade`) shows them as info and out of review, in one repository or (`repo_id` null) in every repository of the organization.",
         "operationId": "listScanDismissalRules",
         "security": [
           {
@@ -23213,24 +23299,46 @@
                             "format": "uuid"
                           },
                           "repo_id": {
-                            "type": "string",
-                            "format": "uuid"
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "description": "Null for every repository."
                           },
                           "repo_full_name": {
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "tool": {
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "rule_id": {
                             "type": "string"
                           },
-                          "verdict": {
+                          "action": {
                             "type": "string",
                             "enum": [
-                              "false_positive",
-                              "accepted"
+                              "dismiss",
+                              "downgrade"
                             ]
+                          },
+                          "verdict": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "false_positive",
+                              "accepted",
+                              null
+                            ],
+                            "description": "Set for a dismissal."
                           },
                           "reason": {
                             "type": "string"
@@ -23259,6 +23367,93 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Set a rule for every repository",
+        "description": "Dismiss one rule's findings, or downgrade them to info (listed, but out of review and the severity\ncounts), in every repository of the organization, now and in later scans. Never changes a secret,\ncritical or high finding. Owner or admin only, from the dashboard (refused to MCP clients), with a\nstrong step-up in `X-Auth-Confirm`. A second setting for the same rule replaces the first.\n",
+        "operationId": "setScanOrgRule",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "rule_id",
+                  "action",
+                  "reason"
+                ],
+                "properties": {
+                  "rule_id": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "tool": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "Leave out to match the rule from any tool."
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "dismiss",
+                      "downgrade"
+                    ]
+                  },
+                  "verdict": {
+                    "type": "string",
+                    "enum": [
+                      "false_positive",
+                      "accepted"
+                    ],
+                    "description": "Required for dismiss; not allowed for downgrade."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved and applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "changed": {
+                      "type": "integer",
+                      "description": "Open findings changed now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing reason, or an action and verdict that do not go together"
+          },
+          "403": {
+            "description": "Not an owner or admin, an MCP client, or no step-up"
+          }
+        }
       }
     },
     "/v1/scan/dismissal-rules/{id}": {
@@ -23267,8 +23462,8 @@
           "Scan"
         ],
         "x-beta": true,
-        "summary": "Stop a remembered dismissal",
-        "description": "Findings it already dismissed stay dismissed; new findings of the rule are shown again.",
+        "summary": "Stop a rule setting",
+        "description": "Findings it already dismissed stay dismissed; new findings of the rule are shown again. Findings it downgraded go back to the severity the scanner gave them.",
         "operationId": "deleteScanDismissalRule",
         "security": [
           {
@@ -23806,6 +24001,13 @@
                               null
                             ],
                             "description": "Null for a pull request opened before Scan tracked its state."
+                          },
+                          "downgraded_from": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Set when a rule setting shows this finding as info: the severity the scanner gave it."
                           },
                           "ai_verdict": {
                             "type": [
