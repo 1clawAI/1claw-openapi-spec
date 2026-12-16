@@ -499,6 +499,101 @@
         }
       }
     },
+    "/.well-known/approval-receipt-keys.json": {
+      "get": {
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "Approval receipt signing keys",
+        "description": "Every Ed25519 key that has ever signed an approval receipt, current\nkey first. Each key's `kid` is its RFC 7638 JWK thumbprint (SHA-256,\nbase64url), which is also the fingerprint to pin. Retired keys stay\nlisted with `retired_at` set, for good, so receipts kept in other\nsystems' records still verify years later. Separate from\n`/.well-known/jwks.json`: receipt keys never sign access tokens.\n",
+        "operationId": "approvalReceiptKeys",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Receipt key set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "typ",
+                    "keys"
+                  ],
+                  "properties": {
+                    "typ": {
+                      "type": "string",
+                      "enum": [
+                        "1claw-approval-receipt+jwt"
+                      ]
+                    },
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "kty",
+                          "crv",
+                          "x",
+                          "kid",
+                          "alg",
+                          "use",
+                          "created_at"
+                        ],
+                        "properties": {
+                          "kty": {
+                            "type": "string",
+                            "enum": [
+                              "OKP"
+                            ]
+                          },
+                          "crv": {
+                            "type": "string",
+                            "enum": [
+                              "Ed25519"
+                            ]
+                          },
+                          "x": {
+                            "type": "string",
+                            "description": "Raw public key, base64url."
+                          },
+                          "kid": {
+                            "type": "string",
+                            "description": "RFC 7638 thumbprint; the pinned fingerprint."
+                          },
+                          "alg": {
+                            "type": "string",
+                            "enum": [
+                              "EdDSA"
+                            ]
+                          },
+                          "use": {
+                            "type": "string",
+                            "enum": [
+                              "sig"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "retired_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/.well-known/jwks.json": {
       "get": {
         "tags": [
@@ -1328,6 +1423,12 @@
                     "maximum": 3,
                     "deprecated": true,
                     "description": "Former name for `declared_risk_tier`. Still accepted."
+                  },
+                  "challenge": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$",
+                    "maxLength": 86,
+                    "description": "Optional. base64url without padding, 1 to 64 bytes once decoded,\nfor example sha256 of the exact statement being approved. Stored\nand copied unchanged into the signed receipt, which ties the\ndecision to that one statement.\n"
                   }
                 }
               }
@@ -19571,7 +19672,7 @@
           "Approvals"
         ],
         "summary": "Get approval details",
-        "description": "Returns details for a single approval by ID.",
+        "description": "Returns details for a single approval by ID (human users). Once the\napproval is decided as `approved` or `rejected`, `receipt` holds a\nsigned receipt; see `ApprovalResponse.receipt`.\n",
         "operationId": "getApproval",
         "parameters": [
           {
@@ -19581,6 +19682,17 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "Long poll. Hold the request up to this many seconds (capped at 30)\nuntil the approval is no longer `pending`, then answer. Omit or 0 to\nanswer at once. Use instead of polling every few seconds.\n",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30
             }
           }
         ],
@@ -19662,7 +19774,7 @@
           "Approvals"
         ],
         "summary": "Poll approval status (agent-only)",
-        "description": "Lightweight status poll for agents waiting on human approval.\nReturns `status` and `expires_at` only. Agents may only poll\napprovals they created (`agent_id` must match the caller).\n",
+        "description": "Status poll for agents waiting on human approval. Agents may only\npoll approvals they created (`agent_id` must match the caller).\nOnce decided as `approved` or `rejected`, the response carries the\nsigned `receipt`. Pass `wait` to long-poll instead of polling.\n",
         "operationId": "getApprovalStatus",
         "parameters": [
           {
@@ -19672,6 +19784,17 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "Long poll. Hold the request up to this many seconds (capped at 30)\nuntil the approval is no longer `pending`, then answer. Omit or 0 to\nanswer at once. Use instead of polling every few seconds.\n",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30
             }
           }
         ],
@@ -54621,6 +54744,44 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "challenge": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The requester's challenge, exactly as sent."
+          },
+          "auth_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "session",
+              "password",
+              "passkey",
+              "totp",
+              "email_link",
+              "sms_reply",
+              "platform_app",
+              null
+            ],
+            "description": "The check actually done when the decision was made: `session` (signed\nin; no step-up was required), `password`, `passkey` or `totp` (step-up),\n`email_link`, `sms_reply`, or `platform_app` (a connected platform's\napp). Null for approvals decided before receipts existed.\n"
+          },
+          "receipt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Signed approval receipt: a compact JWS (`alg: EdDSA`,\n`typ: 1claw-approval-receipt+jwt`, `kid`) present once the approval is\ndecided as `approved` or `rejected`. Expired and cancelled approvals\nhave none. Verify offline against `/.well-known/approval-receipt-keys.json`.\nPayload: `v` (1), `approval_id`, `org_id`, `agent_id`, `action`,\n`target_type`, `target_id`, `challenge`, `summary_sha256` (lowercase hex\nsha256 of the canonical JSON of `{human_summary, payload, summary}`:\nkeys sorted at every level, no whitespace), `decision`, `decided_by`\n(the person's user id, never an email), `decided_at`, `auth_method`,\n`risk_tier` and `iat`.\n"
+          },
+          "receipt_kid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "kid of the key that signed `receipt`."
           }
         }
       },
@@ -54645,7 +54806,8 @@
       "ApprovalStatusResponse": {
         "type": "object",
         "required": [
-          "status"
+          "status",
+          "risk_tier"
         ],
         "properties": {
           "status": {
@@ -54656,7 +54818,8 @@
               "rejected",
               "expired",
               "cancelled"
-            ]
+            ],
+            "description": "`expired` is reported for a pending approval past `expires_at`."
           },
           "expires_at": {
             "type": [
@@ -54664,6 +54827,65 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "risk_tier": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "The tier actually enforced."
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The deciding person's user id. Stable per person; never an email."
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "challenge": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The requester's challenge, exactly as sent."
+          },
+          "auth_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "session",
+              "password",
+              "passkey",
+              "totp",
+              "email_link",
+              "sms_reply",
+              "platform_app",
+              null
+            ],
+            "description": "The check actually done when the decision was made: `session` (signed\nin; no step-up was required), `password`, `passkey` or `totp` (step-up),\n`email_link`, `sms_reply`, or `platform_app` (a connected platform's\napp). Null for approvals decided before receipts existed.\n"
+          },
+          "receipt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Signed approval receipt: a compact JWS (`alg: EdDSA`,\n`typ: 1claw-approval-receipt+jwt`, `kid`) present once the approval is\ndecided as `approved` or `rejected`. Expired and cancelled approvals\nhave none. Verify offline against `/.well-known/approval-receipt-keys.json`.\nPayload: `v` (1), `approval_id`, `org_id`, `agent_id`, `action`,\n`target_type`, `target_id`, `challenge`, `summary_sha256` (lowercase hex\nsha256 of the canonical JSON of `{human_summary, payload, summary}`:\nkeys sorted at every level, no whitespace), `decision`, `decided_by`\n(the person's user id, never an email), `decided_at`, `auth_method`,\n`risk_tier` and `iat`.\n"
+          },
+          "receipt_kid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "kid of the key that signed `receipt`."
           }
         }
       },
