@@ -24013,6 +24013,30 @@
                             ],
                             "description": "Set when a rule setting shows this finding as info: the severity the scanner gave it."
                           },
+                          "suggested_fix": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "A patch the tool that found this suggests (zizmor, for some GitHub Actions findings). It covers every fix the tool makes in the finding's file, can change what the workflow does, and is never applied by Scan. Never stored for private scans.",
+                            "properties": {
+                              "tool": {
+                                "type": "string",
+                                "example": "zizmor"
+                              },
+                              "titles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "maxItems": 5
+                              },
+                              "diff": {
+                                "type": "string",
+                                "description": "Unified diff of the finding's file, masked like a snippet."
+                              }
+                            }
+                          },
                           "ai_verdict": {
                             "type": [
                               "string",
