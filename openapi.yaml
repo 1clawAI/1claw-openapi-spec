@@ -14309,7 +14309,7 @@ paths:
             tags: [Scan]
             x-beta: true
             summary: List repositories with open-finding counts
-            description: "Each repository carries `checks_behind`: true when its last successful scan ran with older checks than Scan has now (a rescan adds what the new checks find), always false for private repositories; `languages`, files per language from the last scan as `[{name, files}]` largest first (null before one); and `ecosystems`, the package ecosystems in its inventory."
+            description: "Each repository carries `checks_behind`: true when its last successful scan ran with older checks than Scan has now (a rescan adds what the new checks find), always false for private repositories; `languages`, files per language from the last scan as `[{name, files}]` largest first (null before one); `ecosystems`, the package ecosystems in its inventory; and `new_advisories`, up to 20 advisory ids (newest first) published since the last scan for packages the repository uses, found by the daily advisory check and cleared by the next successful scan (a repository on a schedule is scanned instead, so its list stays empty)."
             operationId: listScanRepos
             security:
                 - BearerAuth: []
