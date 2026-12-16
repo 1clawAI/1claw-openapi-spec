@@ -14362,6 +14362,13 @@ paths:
                                         open on the default branch are not repeated. Needs one finished scan of the
                                         repository to compare against. A merged pull request queues a scan of the
                                         default branch. Default false.
+                                fixture:
+                                    type: boolean
+                                    description: |
+                                        Marks a repository that is vulnerable on purpose, such as a test fixture. It is
+                                        still scanned and its findings are still listed, but it is left out of the
+                                        organization's totals, trends, SLA counts, the weekly posture email and
+                                        new-finding alerts. Default false.
                                 private_triage:
                                     type: boolean
                                     description: Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false.

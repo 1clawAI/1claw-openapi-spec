@@ -22173,6 +22173,10 @@
                     "type": "boolean",
                     "description": "Standard repositories only. Scans each pull request into the default branch and\ncomments on the pull request with the findings it introduces; findings already\nopen on the default branch are not repeated. Needs one finished scan of the\nrepository to compare against. A merged pull request queues a scan of the\ndefault branch. Default false.\n"
                   },
+                  "fixture": {
+                    "type": "boolean",
+                    "description": "Marks a repository that is vulnerable on purpose, such as a test fixture. It is\nstill scanned and its findings are still listed, but it is left out of the\norganization's totals, trends, SLA counts, the weekly posture email and\nnew-finding alerts. Default false.\n"
+                  },
                   "private_triage": {
                     "type": "boolean",
                     "description": "Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false."
