@@ -22671,11 +22671,11 @@
                   },
                   "fixture": {
                     "type": "boolean",
-                    "description": "Marks a repository that is vulnerable on purpose, such as a test fixture. It is\nstill scanned and its findings are still listed, but it is left out of the\norganization's totals, trends, SLA counts, the weekly posture email and\nnew-finding alerts. Default false.\n"
+                    "description": "Marks a repository that is vulnerable on purpose, such as a test fixture. It is\nstill scanned and its findings are still listed, but it is left out of the\norganization's totals, trends, SLA counts, the weekly posture email and\nnew-finding alerts. Default false. Only an owner or admin can change it, and\nnot through a connected MCP client (403).\n"
                   },
                   "private_triage": {
                     "type": "boolean",
-                    "description": "Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false."
+                    "description": "Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false. Only an owner or admin can change it, and not through a connected MCP client (403)."
                   }
                 }
               }
