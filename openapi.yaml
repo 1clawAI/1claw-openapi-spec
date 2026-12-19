@@ -50,6 +50,8 @@ tags:
       description: Credential exchange, MFA, device auth, token management
     - name: Scan
       description: 1Claw Scan (beta) - code scanning of connected GitHub repositories. Closed beta.
+    - name: RedClaw
+      description: RedClaw (beta) - hosted red-team engagements driven by the AGPL engine. Closed beta.
     - name: API Keys
       description: Personal API key management
     - name: Vaults
@@ -15985,6 +15987,193 @@ paths:
                 "204":
                     description: Recorded
 
+    /v1/redclaw/status:
+        get:
+            tags: [RedClaw]
+            x-beta: true
+            summary: Whether RedClaw is available to the caller
+            operationId: getRedclawStatus
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Available
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    enabled: { type: boolean }
+                                    runner_configured: { type: boolean }
+                "403":
+                    description: Not on the beta
+    /v1/redclaw/engagements:
+        get:
+            tags: [RedClaw]
+            x-beta: true
+            summary: List engagements
+            operationId: listRedclawEngagements
+            security:
+                - BearerAuth: []
+            responses:
+                "200":
+                    description: Engagements
+        post:
+            tags: [RedClaw]
+            x-beta: true
+            summary: Create an engagement (strong step-up)
+            description: Creates an engagement from a frozen, deny-by-default scope. Requires a strong step-up.
+            operationId: createRedclawEngagement
+            security:
+                - BearerAuth: []
+            responses:
+                "201":
+                    description: Created
+                "403":
+                    description: Not on the beta, or step-up required
+    /v1/redclaw/engagements/{id}:
+        get:
+            tags: [RedClaw]
+            x-beta: true
+            summary: Get an engagement
+            operationId: getRedclawEngagement
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Engagement
+                "404":
+                    description: Not found
+    /v1/redclaw/engagements/{id}/runs:
+        post:
+            tags: [RedClaw]
+            x-beta: true
+            summary: Queue a run for an engagement
+            operationId: queueRedclawRun
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "202":
+                    description: Queued
+                "409":
+                    description: A run is already pending for this engagement
+    /v1/redclaw/runs:
+        get:
+            tags: [RedClaw]
+            x-beta: true
+            summary: List runs
+            operationId: listRedclawRuns
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: engagement, in: query, required: false, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Runs
+    /v1/redclaw/runs/{id}:
+        get:
+            tags: [RedClaw]
+            x-beta: true
+            summary: Get a run
+            operationId: getRedclawRun
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Run
+                "404":
+                    description: Not found
+    /v1/redclaw/findings:
+        get:
+            tags: [RedClaw]
+            x-beta: true
+            summary: List findings
+            operationId: listRedclawFindings
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: engagement, in: query, required: false, schema: { type: string, format: uuid } }
+                - { name: severity, in: query, required: false, schema: { type: string } }
+                - { name: state, in: query, required: false, schema: { type: string } }
+            responses:
+                "200":
+                    description: Findings
+    /v1/redclaw/findings/{id}:
+        get:
+            tags: [RedClaw]
+            x-beta: true
+            summary: Get a finding
+            operationId: getRedclawFinding
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Finding
+                "404":
+                    description: Not found
+    /v1/redclaw/findings/{id}/verdict:
+        post:
+            tags: [RedClaw]
+            x-beta: true
+            summary: Set a human verdict on a finding (strong step-up)
+            description: Confirm, dismiss as a false positive, or accept a finding. Dismissing requires a strong step-up.
+            operationId: setRedclawVerdict
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Recorded
+                "403":
+                    description: Step-up required
+    /v1/redclaw/internal/runs/{id}/claim:
+        post:
+            tags: [RedClaw]
+            x-internal: true
+            summary: Runner job claims a run (internal)
+            description: Called by the runner job with its Google identity token. Single use; returns the engagement scope and resolved secrets for the run.
+            operationId: claimRedclawRun
+            security: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Claimed
+                "409":
+                    description: Not waiting to be claimed
+    /v1/redclaw/internal/runs/{id}/results:
+        post:
+            tags: [RedClaw]
+            x-internal: true
+            summary: Runner job posts findings (internal)
+            operationId: postRedclawRunResults
+            security: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "200":
+                    description: Stored; counts returned
+    /v1/redclaw/internal/runs/{id}/fail:
+        post:
+            tags: [RedClaw]
+            x-internal: true
+            summary: Runner job reports a failed run (internal)
+            operationId: failRedclawRun
+            security: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            responses:
+                "204":
+                    description: Recorded
     /v1/oauth/consents/{app_id}:
         delete:
             tags: [OAuth]
