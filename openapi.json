@@ -25619,6 +25619,160 @@
         }
       }
     },
+    "/v1/scan/repos/{id}/patch-fix": {
+      "post": {
+        "tags": [
+          "Scan"
+        ],
+        "x-beta": true,
+        "summary": "Open a fix pull request from Claude's patches",
+        "description": "AutoFix v2. Asks Scan to open one pull request that applies Claude's suggested patch for each of the\nchosen code (SAST) or secret findings. Owner or admin only, with a strong confirmation in the\n`X-Auth-Confirm` header, and not available to connected MCP clients. Every finding must be in this\nrepository, open, and carry a `claude` suggested fix (the single-file diff shown on the finding).\nThe repository must be in standard mode and have the separate 1Claw Scan Fixes GitHub App installed.\nAn isolated job applies each patch with `git apply`, proving it changes only that one file; nothing\nis merged. Patches written by a model can change behaviour — read each change before merging.\n",
+        "operationId": "requestScanPatchFixPr",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Auth-Confirm",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Step-up confirmation token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "finding_ids"
+                ],
+                "properties": {
+                  "finding_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "The findings whose stored Claude patch to apply."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The fix is being prepared. Poll `GET /v1/scan/fix-prs`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "repo_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "repo_full_name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "claimed",
+                        "opened",
+                        "no_change",
+                        "failed"
+                      ]
+                    },
+                    "patches": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "What was asked for: [{finding_id, file_path, title}]"
+                    },
+                    "applied": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "What the job applied"
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Patches not applied",
+                      "with a reason": null
+                    },
+                    "pr_number": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "pr_url": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "finished_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No finding chosen, a finding is not open or in this repository, or it has no Claude patch"
+          },
+          "403": {
+            "description": "Not an owner or admin, a connected MCP client, or fix pull requests are switched off"
+          },
+          "409": {
+            "description": "The Fixes app is not installed on the repository, or a fix is already being prepared"
+          },
+          "503": {
+            "description": "Fix pull requests are not set up"
+          }
+        }
+      }
+    },
     "/v1/scan/fix-prs": {
       "post": {
         "tags": [
