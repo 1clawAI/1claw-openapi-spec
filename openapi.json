@@ -26388,7 +26388,73 @@
         ],
         "x-beta": true,
         "summary": "Create an engagement (strong step-up)",
-        "description": "Creates an engagement from a frozen, deny-by-default scope. Requires a strong step-up.",
+        "description": "Creates an engagement from a frozen, deny-by-default scope. Requires a strong step-up. For an agent-red engagement, scope.agentred names the endpoint and what it speaks (protocol message, openai or mcp; an MCP server has its tool surface reviewed and is sent no chat probes). target_auth is one request header the target needs. It is stored encrypted in a vault that refuses direct reads, is never returned, and is handed only to the run that uses it; the engagement records the header's name as scope.agentred.auth_header, which a caller may not set.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "scope",
+                  "canary_secret_path"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "scope": {
+                    "type": "object",
+                    "description": "{ kind: sast | agentred, spec, sast? | agentred? }. agentred is { endpoint, protocol?, model?, tools_endpoint? }."
+                  },
+                  "canary_secret_path": {
+                    "type": "string"
+                  },
+                  "anthropic_key_path": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "roe": {
+                    "type": "object",
+                    "description": "Rules-of-engagement attestation. Required for agentred.",
+                    "properties": {
+                      "authorized_by": {
+                        "type": "string"
+                      },
+                      "target_ownership": {
+                        "type": "string"
+                      },
+                      "i_am_authorized": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "target_auth": {
+                    "type": "object",
+                    "description": "Agent-red only. Write-only.",
+                    "required": [
+                      "header",
+                      "value"
+                    ],
+                    "properties": {
+                      "header": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 4096,
+                        "writeOnly": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "operationId": "createRedclawEngagement",
         "security": [
           {
@@ -26398,6 +26464,9 @@
         "responses": {
           "201": {
             "description": "Created"
+          },
+          "400": {
+            "description": "The scope, attestation or target credential is not usable"
           },
           "403": {
             "description": "Not on the beta, or step-up required"
@@ -26534,6 +26603,91 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/v1/redclaw/engagements/{id}/gate": {
+      "get": {
+        "tags": [
+          "RedClaw"
+        ],
+        "x-beta": true,
+        "summary": "Release gate for an engagement",
+        "description": "A read-only pass/fail for CI. Fails when an open finding is at or above fail_on, when the last full run did not succeed, or when the engagement has no finished run. A finding marked false positive or accepted is not open and does not block.",
+        "operationId": "getRedclawEngagementGate",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fail_on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "info"
+              ],
+              "default": "high"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The gate's verdict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pass": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "fail_on": {
+                      "type": "string"
+                    },
+                    "blocking": {
+                      "type": "integer"
+                    },
+                    "open": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "last_run": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "fail_on is not a severity"
           },
           "404": {
             "description": "Not found"
