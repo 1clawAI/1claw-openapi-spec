@@ -26743,6 +26743,69 @@
         }
       }
     },
+    "/v1/redclaw/findings/verdicts": {
+      "post": {
+        "tags": [
+          "RedClaw"
+        ],
+        "x-beta": true,
+        "summary": "Record one verdict on many findings",
+        "description": "Give `ids` (1 to 200). The rules of a single verdict apply: `false_positive` and `accepted` need a strong step-up (purpose `redclaw.finding.triage`), and one confirmation covers the whole set. Ids outside the caller's organization are ignored.",
+        "operationId": "setRedclawVerdicts",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "verdict",
+                  "ids"
+                ],
+                "properties": {
+                  "verdict": {
+                    "type": "string",
+                    "enum": [
+                      "confirmed",
+                      "false_positive",
+                      "accepted"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded; `updated` is the number of findings changed"
+          },
+          "400": {
+            "description": "Unknown verdict, or no ids or more than 200"
+          },
+          "403": {
+            "description": "Step-up required"
+          }
+        }
+      }
+    },
     "/v1/redclaw/findings/{id}/verdict": {
       "post": {
         "tags": [
