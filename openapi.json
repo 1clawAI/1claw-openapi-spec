@@ -26437,6 +26437,66 @@
             "description": "Not found"
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "RedClaw"
+        ],
+        "x-beta": true,
+        "summary": "Set or clear an engagement's run schedule",
+        "description": "Sets the engagement to run daily or weekly, or clears the schedule with null. Scheduling an agent-red engagement authorizes recurring attacks on a live target, so it needs a strong step-up (X-Auth-Confirm, purpose redclaw.engagement.create); clearing a schedule does not. A schedule only fires while the person who created the engagement may still use RedClaw. A manual run inside the interval counts, so a schedule never doubles up on one.",
+        "operationId": "updateRedclawEngagement",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "schedule": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "daily",
+                      "weekly",
+                      null
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated engagement"
+          },
+          "400": {
+            "description": "schedule must be daily, weekly or null"
+          },
+          "403": {
+            "description": "Step-up required"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
       }
     },
     "/v1/redclaw/engagements/{id}/report": {
@@ -26488,6 +26548,7 @@
         ],
         "x-beta": true,
         "summary": "Queue a run for an engagement",
+        "description": "With no body, queues a full run. With finding_id, queues a verify run that re-tests that finding. For agent-red only the technique behind the finding runs, and the run may only mark that technique's findings fixed; for static review the repository is rescanned. The run's counts report what changed against the engagement's earlier findings (new, regressed, fixed, unchanged).",
         "operationId": "queueRedclawRun",
         "security": [
           {
@@ -26505,9 +26566,29 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "finding_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "One of this engagement's findings to re-test."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Queued"
+          },
+          "404": {
+            "description": "Engagement or finding not found"
           },
           "409": {
             "description": "A run is already pending for this engagement"
@@ -26553,6 +26634,7 @@
         ],
         "x-beta": true,
         "summary": "Get a run",
+        "description": "The run, plus `events` — the progress its runner has reported so far (step started, probe sent, hit or miss), oldest first. Event text is masked and capped by the API; a run keeps at most 400 events. Poll this while a run is queued, claimed or running.",
         "operationId": "getRedclawRun",
         "security": [
           {
@@ -26777,6 +26859,33 @@
         "responses": {
           "204": {
             "description": "Recorded"
+          }
+        }
+      }
+    },
+    "/v1/redclaw/internal/runs/{id}/events": {
+      "post": {
+        "tags": [
+          "RedClaw"
+        ],
+        "x-internal": true,
+        "summary": "Runner job reports run progress (internal)",
+        "operationId": "postRedclawRunEvents",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recorded (or ignored when the run is finished or its log is full)"
           }
         }
       }
