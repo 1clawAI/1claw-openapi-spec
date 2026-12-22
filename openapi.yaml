@@ -14668,6 +14668,14 @@ paths:
                                         open on the default branch are not repeated. Needs one finished scan of the
                                         repository to compare against. A merged pull request queues a scan of the
                                         default branch. Default false.
+                                issues_enabled:
+                                    type: boolean
+                                    description: |
+                                        Standard repositories only. Mirrors open critical and high findings to GitHub
+                                        Issues, one issue per finding, deduplicated by a hidden marker so a later scan
+                                        never opens a second issue for the same finding. Needs the 1Claw Scan GitHub App
+                                        granted issues access on the installation; without it, nothing is opened.
+                                        Default false.
                                 fixture:
                                     type: boolean
                                     description: |
