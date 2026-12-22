@@ -15196,7 +15196,7 @@ paths:
                     description: Removed
                 "404":
                     description: No such remembered dismissal
-    /v1/scan/targets:
+    /v1/redclaw/targets:
         get:
             tags: [Scan]
             x-beta: true
@@ -15221,7 +15221,7 @@ paths:
             security:
                 - BearerAuth: []
             summary: Add a web target
-            description: "Owner or admin, not through a connected MCP client. Accepts one bare HTTPS host (no IP address, port, path or wildcard). The target is unverified until `POST /v1/scan/targets/{id}/verify` finds the TXT record at `_1claw-scan.<host>` or the token at `https://<host>/.well-known/1claw-scan.txt`. Up to 25 per organization."
+            description: "Owner or admin, not through a connected MCP client. Accepts one bare HTTPS host (no IP address, port, path or wildcard). The target is unverified until `POST /v1/redclaw/targets/{id}/verify` finds the TXT record at `_1claw-scan.<host>` or the token at `https://<host>/.well-known/1claw-scan.txt`. Up to 25 per organization."
             operationId: createScanTarget
             requestBody:
                 required: true
@@ -15248,7 +15248,7 @@ paths:
                 "400": { description: Not an acceptable host, or the limit is reached }
                 "403": { description: Not an owner or admin, or an MCP client }
                 "409": { description: Already a target }
-    /v1/scan/targets/{id}:
+    /v1/redclaw/targets/{id}:
         patch:
             tags: [Scan]
             x-beta: true
@@ -15294,7 +15294,7 @@ paths:
             operationId: deleteScanTarget
             responses:
                 "204": { description: Removed }
-    /v1/scan/targets/{id}/verify:
+    /v1/redclaw/targets/{id}/verify:
         post:
             tags: [Scan]
             x-beta: true
@@ -15319,7 +15319,7 @@ paths:
                                     verified: { type: boolean }
                                     method: { type: string, enum: [dns, file] }
                 "400": { description: Not verified; the message says what was found }
-    /v1/scan/targets/{id}/runs:
+    /v1/redclaw/targets/{id}/runs:
         post:
             tags: [Scan]
             x-beta: true
@@ -15343,7 +15343,7 @@ paths:
                                 properties:
                                     run_id: { type: string, format: uuid }
                 "409": { description: Not verified, ownership no longer verified, turned off, or already running }
-    /v1/scan/targets/{id}/report:
+    /v1/redclaw/targets/{id}/report:
         get:
             tags: [Scan]
             x-beta: true
@@ -15363,7 +15363,7 @@ paths:
                                 type: object
                 "404":
                     description: No such web target
-    /v1/scan/target-runs:
+    /v1/redclaw/target-runs:
         get:
             tags: [Scan]
             x-beta: true
@@ -15397,7 +15397,7 @@ paths:
                                                 error: { type: [string, "null"] }
                                                 created_at: { type: string, format: date-time }
                                                 finished_at: { type: [string, "null"], format: date-time }
-    /v1/scan/target-findings:
+    /v1/redclaw/target-findings:
         get:
             tags: [Scan]
             x-beta: true
@@ -15425,7 +15425,7 @@ paths:
                                 type: object
                                 properties:
                                     findings: { type: array, items: { $ref: "#/components/schemas/ScanTargetFinding" } }
-    /v1/scan/target-findings/{id}/verdict:
+    /v1/redclaw/target-findings/{id}/verdict:
         post:
             tags: [Scan]
             x-beta: true

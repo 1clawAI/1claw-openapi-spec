@@ -22673,6 +22673,10 @@
                     "type": "boolean",
                     "description": "Standard repositories only. Scans each pull request into the default branch and\ncomments on the pull request with the findings it introduces; findings already\nopen on the default branch are not repeated. Needs one finished scan of the\nrepository to compare against. A merged pull request queues a scan of the\ndefault branch. Default false.\n"
                   },
+                  "issues_enabled": {
+                    "type": "boolean",
+                    "description": "Standard repositories only. Mirrors open critical and high findings to GitHub\nIssues, one issue per finding, deduplicated by a hidden marker so a later scan\nnever opens a second issue for the same finding. Needs the 1Claw Scan GitHub App\ngranted issues access on the installation; without it, nothing is opened.\nDefault false.\n"
+                  },
                   "fixture": {
                     "type": "boolean",
                     "description": "Marks a repository that is vulnerable on purpose, such as a test fixture. It is\nstill scanned and its findings are still listed, but it is left out of the\norganization's totals, trends, SLA counts, the weekly posture email and\nnew-finding alerts. Default false. Only an owner or admin can change it, and\nnot through a connected MCP client (403).\n"
@@ -24065,7 +24069,7 @@
         }
       }
     },
-    "/v1/scan/targets": {
+    "/v1/redclaw/targets": {
       "get": {
         "tags": [
           "Scan"
@@ -24115,7 +24119,7 @@
           }
         ],
         "summary": "Add a web target",
-        "description": "Owner or admin, not through a connected MCP client. Accepts one bare HTTPS host (no IP address, port, path or wildcard). The target is unverified until `POST /v1/scan/targets/{id}/verify` finds the TXT record at `_1claw-scan.<host>` or the token at `https://<host>/.well-known/1claw-scan.txt`. Up to 25 per organization.",
+        "description": "Owner or admin, not through a connected MCP client. Accepts one bare HTTPS host (no IP address, port, path or wildcard). The target is unverified until `POST /v1/redclaw/targets/{id}/verify` finds the TXT record at `_1claw-scan.<host>` or the token at `https://<host>/.well-known/1claw-scan.txt`. Up to 25 per organization.",
         "operationId": "createScanTarget",
         "requestBody": {
           "required": true,
@@ -24181,7 +24185,7 @@
         }
       }
     },
-    "/v1/scan/targets/{id}": {
+    "/v1/redclaw/targets/{id}": {
       "patch": {
         "tags": [
           "Scan"
@@ -24279,7 +24283,7 @@
         }
       }
     },
-    "/v1/scan/targets/{id}/verify": {
+    "/v1/redclaw/targets/{id}/verify": {
       "post": {
         "tags": [
           "Scan"
@@ -24333,7 +24337,7 @@
         }
       }
     },
-    "/v1/scan/targets/{id}/runs": {
+    "/v1/redclaw/targets/{id}/runs": {
       "post": {
         "tags": [
           "Scan"
@@ -24384,7 +24388,7 @@
         }
       }
     },
-    "/v1/scan/targets/{id}/report": {
+    "/v1/redclaw/targets/{id}/report": {
       "get": {
         "tags": [
           "Scan"
@@ -24426,7 +24430,7 @@
         }
       }
     },
-    "/v1/scan/target-runs": {
+    "/v1/redclaw/target-runs": {
       "get": {
         "tags": [
           "Scan"
@@ -24522,7 +24526,7 @@
         }
       }
     },
-    "/v1/scan/target-findings": {
+    "/v1/redclaw/target-findings": {
       "get": {
         "tags": [
           "Scan"
@@ -24592,7 +24596,7 @@
         }
       }
     },
-    "/v1/scan/target-findings/{id}/verdict": {
+    "/v1/redclaw/target-findings/{id}/verdict": {
       "post": {
         "tags": [
           "Scan"
