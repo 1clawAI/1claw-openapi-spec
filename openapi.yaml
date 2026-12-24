@@ -16247,6 +16247,88 @@ paths:
                                 type: object
                 "404":
                     description: Not found
+    /v1/scan/repos/{id}/export:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: Download a repository report as Markdown, SARIF, or JSON
+            description: The same repository report as a downloadable deliverable. `format=md` returns a self-contained Markdown document for compliance and security teams; `format=sarif` returns SARIF 2.1.0 for SIEM / CI ingestion; `format=json` (the default) returns the structured report. Served with a Content-Disposition attachment filename.
+            operationId: scanRepoExport
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+                - { name: format, in: query, required: false, schema: { type: string, enum: [json, sarif, md] } }
+            responses:
+                "200":
+                    description: The report as the requested format
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                        application/sarif+json:
+                            schema:
+                                type: object
+                        text/markdown:
+                            schema:
+                                type: string
+                "400":
+                    description: Unknown export format
+                "404":
+                    description: Not found
+    /v1/scan/export:
+        get:
+            tags: [Scan]
+            x-beta: true
+            summary: Download the organization-wide report as Markdown, SARIF, or JSON
+            description: The organization-wide posture report as a downloadable deliverable. `format=md` returns a self-contained Markdown document; `format=sarif` returns SARIF 2.1.0; `format=json` (the default) returns the structured report. Served with a Content-Disposition attachment filename.
+            operationId: scanOrgExport
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: format, in: query, required: false, schema: { type: string, enum: [json, sarif, md] } }
+            responses:
+                "200":
+                    description: The report as the requested format
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                        application/sarif+json:
+                            schema:
+                                type: object
+                        text/markdown:
+                            schema:
+                                type: string
+    /v1/redclaw/targets/{id}/export:
+        get:
+            tags: [RedClaw]
+            x-beta: true
+            summary: Download a web-target report as Markdown, SARIF, or JSON
+            description: The same web-target report as a downloadable deliverable. `format=md` returns a self-contained Markdown document; `format=sarif` returns SARIF 2.1.0; `format=json` (the default) returns the structured report. Served with a Content-Disposition attachment filename.
+            operationId: redclawTargetExport
+            security:
+                - BearerAuth: []
+            parameters:
+                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+                - { name: format, in: query, required: false, schema: { type: string, enum: [json, sarif, md] } }
+            responses:
+                "200":
+                    description: The report as the requested format
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                        application/sarif+json:
+                            schema:
+                                type: object
+                        text/markdown:
+                            schema:
+                                type: string
+                "400":
+                    description: Unknown export format
+                "404":
+                    description: Not found
     /v1/redclaw/engagements/{id}/export:
         get:
             tags: [RedClaw]
