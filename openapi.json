@@ -26367,6 +26367,30 @@
         }
       }
     },
+    "/v1/redclaw/repo-signals": {
+      "get": {
+        "tags": [
+          "RedClaw"
+        ],
+        "x-beta": true,
+        "summary": "Per-repository RedClaw confirmed-findings signal",
+        "description": "For each Scan repository whose shipped service a RedClaw engagement targets, the count of findings RedClaw confirmed there (open, reproduced or proven, not info, not a human false-positive) by severity, when it was last tested, and the engagements involved. Engagements that resolve to no repository are returned under unlinked. Resolution is computed on read from links that already exist (a SAST scope's repo, a verified web target's repo_id, an agent endpoint matched to a runtime's repo link) plus any owner-declared repo, so it never goes stale. Counts and names only, no finding detail.",
+        "operationId": "redclawRepoSignals",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signals"
+          },
+          "403": {
+            "description": "Not on the beta"
+          }
+        }
+      }
+    },
     "/v1/redclaw/engagements": {
       "get": {
         "tags": [
@@ -26565,6 +26589,61 @@
           },
           "403": {
             "description": "Step-up required"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/v1/redclaw/engagements/{id}/repo": {
+      "put": {
+        "tags": [
+          "RedClaw"
+        ],
+        "x-beta": true,
+        "summary": "Declare the Scan repository an engagement ships from",
+        "description": "Sets (or clears, with null) the repository an engagement's target is shipped from — the override the resolver falls back to when it cannot resolve one. Owner or admin. A separate route from PATCH .../engagements/{id} on purpose, which treats an absent schedule as \"clear the schedule\", so a body carrying only repo_id would unschedule the engagement. The repository is selected by the caller's org, so a repo from another org is ignored (set to null).",
+        "operationId": "setRedclawEngagementRepo",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "repo_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated engagement"
+          },
+          "403": {
+            "description": "Not on the beta, or owner/admin required"
           },
           "404": {
             "description": "Not found"
