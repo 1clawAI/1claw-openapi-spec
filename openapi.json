@@ -25930,6 +25930,14 @@
                     },
                     "description": "Only these repositories. Omit for every repository with something to upgrade."
                   },
+                  "packages": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Only these packages (exact names). Omit for every vulnerable package. Set to one name to bump a single dependency across every repository that has it."
+                  },
                   "severity": {
                     "type": "string",
                     "enum": [

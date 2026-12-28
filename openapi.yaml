@@ -15953,6 +15953,7 @@ paths:
                             type: object
                             properties:
                                 repo_ids: { type: array, maxItems: 200, items: { type: string, format: uuid }, description: Only these repositories. Omit for every repository with something to upgrade. }
+                                packages: { type: array, maxItems: 100, items: { type: string }, description: "Only these packages (exact names). Omit for every vulnerable package. Set to one name to bump a single dependency across every repository that has it." }
                                 severity: { type: string, enum: [high, all], description: "`high` (default) upgrades critical and high findings; `all` upgrades every severity." }
                                 dry_run: { type: boolean, description: Report what would happen and change nothing. }
             responses:
