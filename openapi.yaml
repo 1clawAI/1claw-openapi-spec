@@ -16170,12 +16170,12 @@ paths:
                                 name: { type: string, maxLength: 200 }
                                 scope:
                                     type: object
-                                    description: "{ kind: sast | agentred, spec, sast? | agentred? }. agentred is { endpoint, protocol?, model?, tools_endpoint? }."
+                                    description: "{ kind: sast | agentred | dast | net, spec, and the kind's object. agentred: { endpoint, protocol?, model?, tools_endpoint? }. dast: { web?: { base_url }, api?: { spec_url | base_url, identities? } }. net: { cidrs: string[], ports, rate_pps, intensity } — a connect-scan + service/version, TLS and appliance + weak-credential sweep of CIDRs you own. }"
                                 canary_secret_path: { type: string }
                                 anthropic_key_path: { type: string, nullable: true }
                                 roe:
                                     type: object
-                                    description: Rules-of-engagement attestation. Required for agentred.
+                                    description: Rules-of-engagement attestation. Required for agentred, dast and net (any engagement that sends traffic to a target you must own or be authorized to test).
                                     properties:
                                         authorized_by: { type: string }
                                         target_ownership: { type: string }
@@ -32234,6 +32234,9 @@ components:
                     format: date-time
                 status:
                     type: string
+                comped:
+                    type: boolean
+                    description: True when the org is on a paid tier with no Stripe subscription (a manually-granted/comped plan). Base + runtime add-on prices are then list-price reference only; nothing is invoiced, so clients show the monthly cost as $0.
                 credit_balance_cents:
                     type: integer
                     description: Derived (rounded down); the ledger unit is micro-USD
