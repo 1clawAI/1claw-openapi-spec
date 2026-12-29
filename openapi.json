@@ -27098,6 +27098,58 @@
         }
       }
     },
+    "/v1/redclaw/engagements/{id}/cancel": {
+      "post": {
+        "tags": [
+          "RedClaw"
+        ],
+        "x-beta": true,
+        "summary": "Cancel an engagement's running and queued runs (kill switch)",
+        "description": "The hosted kill switch. Stops every not-yet-finished run of this engagement — cancels the Cloud Run execution so the runner process stops now, and marks the runs cancelled so the scheduler will not relaunch them. A cancel that races a result is a no-op; the terminal state wins. No step-up — stopping an attack is always a safe action.",
+        "operationId": "cancelRedclawEngagement",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cancelled": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "description": "The runs moved to cancelled by this call."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Engagement not found"
+          }
+        }
+      }
+    },
     "/v1/redclaw/runs": {
       "get": {
         "tags": [
