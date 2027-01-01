@@ -14668,6 +14668,13 @@ paths:
                                         open on the default branch are not repeated. Needs one finished scan of the
                                         repository to compare against. A merged pull request queues a scan of the
                                         default branch. Default false.
+                                pr_suggestions:
+                                    type: boolean
+                                    description: |
+                                        Standard repositories only. On a checked pull request, offers a one-click
+                                        GitHub suggestion for a dependency finding with a known safe version — the
+                                        exact manifest-line version swap. Needs the 1Claw Scan GitHub App granted pull
+                                        request write access and `pr_checks` on. Off by default.
                                 issues_enabled:
                                     type: boolean
                                     description: |
